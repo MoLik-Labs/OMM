@@ -753,6 +753,8 @@ mod exec {
     use std::fs;
     #[cfg(unix)]
     use std::os::unix::fs::symlink;
+    #[cfg(target_os = "linux")]
+    use std::process::Command;
 
     fn exec_args(argv: &[&str], cwd: &str, timeout: u64) -> String {
         serde_json::json!({"argv": argv, "cwd": cwd, "timeout_ms": timeout}).to_string()
@@ -778,6 +780,114 @@ mod exec {
         let workspace = Workspace::new(&root).unwrap().allow_executing();
         let reply = workspace.call("run_command", &exec_args(&["echo", "hi"], "sub", 1000));
         assert_eq!(reply, "error: execution is not available on this platform");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn exec_reports_network_isolation_in_evidence() {
+        let root = temp();
+        fs::create_dir(root.join("sub")).unwrap();
+        let workspace = Workspace::new(&root).unwrap().allow_executing();
+        let reply = workspace.call("run_command", &exec_args(&["echo", "harness"], "sub", 1000));
+        let evidence: serde_json::Value = serde_json::from_str(&reply).unwrap();
+        assert_eq!(
+            evidence["network_isolated"],
+            serde_json::json!(true),
+            "{reply}"
+        );
+    }
+
+    // Hosts hardened with apparmor_restrict_unprivileged_userns refuse the
+    // namespaces, so assertions about the interface list apply only where
+    // namespaces actually work; the denial itself is asserted separately
+    // for both mechanisms.
+    #[cfg(target_os = "linux")]
+    fn namespaces_available() -> bool {
+        use std::os::unix::process::CommandExt;
+        let mut probe = Command::new("/bin/sh");
+        probe.arg("-c").arg("exit 0");
+        #[allow(unsafe_code)]
+        unsafe {
+            probe.pre_exec(|| {
+                // Test-only probe: a refusal is fine and just skips the
+                // namespace-specific assertion below.
+                if libc::unshare(libc::CLONE_NEWUSER) != 0 {
+                    std::process::exit(1);
+                }
+                Ok(())
+            });
+        }
+        probe
+            .status()
+            .map(|status| status.success())
+            .unwrap_or(false)
+    }
+
+    // In the fresh network namespace /proc/net/dev lists only the down
+    // loopback: two header lines plus one interface line.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn exec_children_see_only_the_loopback_interface() {
+        let root = temp();
+        fs::create_dir(root.join("sub")).unwrap();
+        let workspace = Workspace::new(&root).unwrap().allow_executing();
+        if !namespaces_available() {
+            return;
+        }
+        let reply = workspace.call(
+            "run_command",
+            &exec_args(&["sh", "-c", "wc -l < /proc/net/dev"], "sub", 1000),
+        );
+        let evidence: serde_json::Value = serde_json::from_str(&reply).unwrap();
+        assert_eq!(evidence["exit"], serde_json::json!(0), "{reply}");
+        assert_eq!(evidence["stdout"], serde_json::json!("3\n"), "{reply}");
+    }
+
+    // Whatever mechanism the host allows (fresh namespaces or the socket
+    // filter), the child cannot open a TCP connection through the loopback.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn exec_children_cannot_open_tcp_connections() {
+        let root = temp();
+        fs::create_dir(root.join("sub")).unwrap();
+        let workspace = Workspace::new(&root).unwrap().allow_executing();
+        let reply = workspace.call(
+            "run_command",
+            &exec_args(&["bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9"], "sub", 3000),
+        );
+        let evidence: serde_json::Value = serde_json::from_str(&reply).unwrap();
+        assert_eq!(
+            evidence["network_isolated"],
+            serde_json::json!(true),
+            "{reply}"
+        );
+        assert_ne!(evidence["exit"], serde_json::json!(0), "{reply}");
+    }
+
+    // The Seatbelt profile rejects socket creation, so the probe program
+    // must fail instead of reaching the network.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn exec_children_cannot_open_sockets() {
+        let root = temp();
+        fs::create_dir(root.join("sub")).unwrap();
+        let workspace = Workspace::new(&root).unwrap().allow_executing();
+        let reply = workspace.call(
+            "run_command",
+            &exec_args(
+                &[
+                    "/bin/sh",
+                    "-c",
+                    "curl -sS --max-time 3 -o /dev/null https://example.com; echo exit=$?",
+                ],
+                "sub",
+                10000,
+            ),
+        );
+        let evidence: serde_json::Value = serde_json::from_str(&reply).unwrap();
+        assert_eq!(evidence["exit"], serde_json::json!(0), "{reply}");
+        let stdout = evidence["stdout"].as_str().unwrap();
+        assert_ne!(stdout.trim_end(), "exit=0", "{reply}");
     }
 
     #[cfg(unix)]

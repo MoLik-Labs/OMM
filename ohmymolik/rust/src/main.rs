@@ -218,7 +218,7 @@ fn run(args: &[String]) -> Result<(), String> {
                             args["argv"], args["cwd"], args["timeout_ms"]
                         );
                         eprintln!(
-                            "exec preview caps: address_space=1GiB cpu=120s file_size=128MiB open_files=512"
+                            "exec preview caps: cpu=120s file_size=128MiB open_files=512 (address_space=1GiB on linux); network isolated (namespaces on linux, seatbelt on macos)"
                         );
                     }
                 }

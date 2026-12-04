@@ -31,9 +31,11 @@ cwd, captured output capped per stream, POSIX resource caps (120 s CPU,
 128 MiB per written file, 512 open descriptors, plus a 1 GiB address
 space cap on Linux only — macOS cannot enforce one)
 and a hard timeout that kills the
-process group. Network and filesystem isolation are not implemented yet, so
-the flag is named for what it is; platforms without support refuse the tool
-entirely. It still has **no shell, sandbox, rich approval UI, TUI, theme
+process group. Network isolation is enforced natively — fresh Linux
+namespaces (or a seccomp socket filter where the host refuses them), a
+Seatbelt profile on macOS — and the tool refuses platforms
+without a primitive (Windows for now), so the flag is named for what it
+is while filesystem isolation does not exist yet anywhere. It still has **no shell, sandbox, rich approval UI, TUI, theme
 persistence or session persistence**, and is not yet a complete coding
 agent.
 The earlier Go

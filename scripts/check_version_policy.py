@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import NotRequired, TypedDict
 
 RELEASE_FILES = {".python-version", "pyproject.toml", "uv.lock"}
-RELEASE_DIRS = ("assets/", "scripts/", "src/")
+RELEASE_DIRS = ("assets/", "ohmymolik/rust/", "scripts/", "src/")
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 PREFIX = re.compile(r"(patch|minor|major): \S[^\r\n]*")
 RESERVED = re.compile(r"\s*(patch|minor|major)\s*[:\uff1a]", re.IGNORECASE)

@@ -92,6 +92,7 @@ def check(repo: Path, base: str, title: str) -> subprocess.CompletedProcess[str]
     "path",
     [
         "assets/a.svg",
+        "ohmymolik/rust/src/workspace.rs",
         "scripts/a.sh",
         "src/a.py",
         ".python-version",

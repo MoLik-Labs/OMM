@@ -41,7 +41,7 @@ bằng test breakout:
 | cwd khoá trong workspace | ✓ | ✓ | ✓ |
 | Kill process-group (timeout) | `setpgid`+`SIGKILL` | `setpgid`+`SIGKILL` | Job Object |
 | Resource caps | `setrlimit` (CPU/AS/FSIZE/NOFILE) | `setrlimit` (CPU/FSIZE/NOFILE — XNU từ chối `RLIMIT_AS`) | Job memory/IO |
-| Network deny mặc định | `CLONE_NEWNET` | **không có primitive khả dụng** — khai báo unsupported | **không có primitive khả dụng** — khai báo unsupported |
+| Network deny mặc định | `unshare(NEWUSER\|NEWNS\|NEWNET)` + map uid/gid; host từ chối userns → seccomp chặn socket ngoài AF_UNIX — **đã hiện thực** | `sandbox_init("(deny network*)")` — **đã hiện thực** | chưa — tool vẫn refuse |
 | Filesystem read-only ngoài cwd | mount namespace + bind read-only | Seatbelt (dùng được nhưng deprecated) | restricted token (một phần) |
 | Container | n/b nếu runtime có mặt | không | không |
 
@@ -51,9 +51,13 @@ Quy tắc:
   lỗi nêu rõ rung thiếu; không bao giờ chạy với ít isolation hơn mà vẫn báo
   thành công ("unsupported không giả vờ an toàn").
 - Network-deny là rung bắt buộc cho lệnh do model đề xuất; nếu OS không có
-  primitive (macOS/Windows trong bảng trên) thì tool mặc định **tắt hoàn
-  toàn** trên nền tảng đó trừ khi người dùng bật `--allow-unsafe-execution`
-  (flag riêng, in cảnh báo residual risk ra stderr khi bật).
+  primitive (Windows trong bảng trên) thì tool mặc định **tắt hoàn toàn**
+  trên nền tảng đó trừ khi người dùng bật `--allow-unsafe-execution`
+  (flag riêng, in cảnh báo residual risk ra stderr khi bật). Linux áp
+  namespaces (host cứng hoá từ chối userns → seccomp chặn socket ngoài
+  AF_UNIX, không bỏ được qua exec), macOS áp Seatbelt; nền tảng từ chối
+  isolation → spawn fail (fail-closed như caps), evidence báo
+  `network_isolated: true`.
 - Phê duyệt execution tách khỏi edit: preview liệt kê argv, cwd, env keys,
   timeout; `--ask-exec` hỏi từng call, deny mặc định như `--ask-edit`.
 

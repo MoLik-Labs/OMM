@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ASCII STUDIO — WebGPU glyph engine</title>
+  <meta name="description" content="An ASCII art studio: glow-shark hero, particle reign, halftone scenes plus image→ascii, pfp, banner and shader tools. WebGPU with Canvas2D fallback.">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='13' font-size='13' fill='%2367d4ff'>▚</text></svg>">
+</head>
+<body>
+  <!-- boot curtain -->
+  <div id="boot" aria-hidden="true">
+    <pre id="boot-art">▖▘▝▗</pre>
+    <p>ASCII STUDIO · calibrating glyph atlas</p>
+  </div>
+
+  <noscript><p class="noscript">ASCII STUDIO needs JavaScript — every pixel here is a character.</p></noscript>
+
+  <header class="topbar">
+    <div class="brand" aria-label="ASCII Studio">
+      <pre aria-hidden="true">▙▂ ▚▘▝▖</pre>
+      <h1>ASCII&nbsp;STUDIO</h1>
+      <span id="backend-badge" class="badge">renderer: …</span>
+    </div>
+    <nav class="tabs" aria-label="Views">
+      <button class="tab active" data-view="abyss" title="hotkey 1">◇ abyss</button>
+      <button class="tab" data-view="reign" title="hotkey 2">◈ reign</button>
+      <button class="tab" data-view="halftone" title="hotkey 3">◉ halftone</button>
+      <button class="tab" data-view="image" title="hotkey 4">≡ image→ascii</button>
+      <button class="tab" data-view="pfp" title="hotkey 5">☺ pfp</button>
+      <button class="tab" data-view="banner" title="hotkey 6">▤ banner</button>
+      <button class="tab" data-view="shader" title="hotkey 7">✦ shader</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ══ scene: ABYSS (hero, reference 1) ══ -->
+    <section data-view="abyss" hidden>
+      <div class="stage-wrap hero-wrap">
+        <canvas class="stage" aria-label="ASCII shark neon hero"></canvas>
+        <div class="overlay hero-copy">
+          <p class="kicker">// glyph engine · webgpu · zero dependencies</p>
+          <h2 class="glow">THE ABYSS<br>RENDERS IN TEXT</h2>
+          <p class="sub">every pixel is a character</p>
+        </div>
+        <div class="overlay hintchip">move to stir&nbsp;·&nbsp;hold to pulse&nbsp;·&nbsp;keys 1–7</div>
+      </div>
+    </section>
+
+    <!-- ══ scene: REIGN (reference 2) ══ -->
+    <section data-view="reign" hidden>
+      <div class="stage-wrap">
+        <canvas class="stage" aria-label="ASCII hammerhead particles"></canvas>
+        <div class="overlay reign-copy">
+          <p class="kicker spaced">TO REIGN</p>
+        </div>
+        <div class="overlay reign-quote">
+          <p>NEVER GIVE UP</p>
+          <p>THE WORLD</p>
+          <p>BELONGS TO YOU</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══ scene: HALFTONE (references 3+4) ══ -->
+    <section data-view="halftone" hidden>
+      <div class="stage-wrap halftone-wrap">
+        <canvas class="stage" aria-label="ASCII halftone clouds and bridge"></canvas>
+        <div class="overlay halftone-ctl">
+          <button id="halftone-swap" class="ghost" type="button">swap panels</button>
+          <label class="inline">density <input type="range" id="halftone-density" min="40" max="200" value="100"></label>
+        </div>
+        <div class="overlay halftone-label left">◉ bayer clouds</div>
+        <div class="overlay halftone-label right">◉ bridge in fog</div>
+      </div>
+    </section>
+
+    <!-- ══ tool: IMAGE → ASCII ══ -->
+    <section data-view="image" hidden><div class="tool-mount"></div></section>
+
+    <!-- ══ tool: ASCII PFP ══ -->
+    <section data-view="pfp" hidden><div class="tool-mount"></div></section>
+
+    <!-- ══ tool: TEXT BANNER ══ -->
+    <section data-view="banner" hidden><div class="tool-mount"></div></section>
+
+    <!-- ══ tool: ASCII SHADER ══ -->
+    <section data-view="shader" hidden>
+      <div class="stage-wrap shader-wrap">
+        <canvas class="stage" aria-label="ASCII shader playground"></canvas>
+        <div class="shader-mount"></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="hud" aria-hidden="true"></div>
+
+  <footer>
+    <p>
+      ASCII STUDIO · built with a WebGPU glyph engine (Canvas2D fallback) · scenes homage:
+      neon ascii shark · "TO REIGN" · halftone fog. Credits &amp; tool index in the
+      <a href="README.md">studio README</a>.
+    </p>
+  </footer>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

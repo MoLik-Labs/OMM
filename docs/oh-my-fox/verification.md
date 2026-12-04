@@ -419,6 +419,29 @@ capped child (readable identically by dash and bash; the address-space
 assertion is Linux-only) and the SIGXFSZ end of a 200 MiB write. Windows
 still refuses the whole tool, so no Job Object caps are claimed there.
 
+## Native network isolation (P5, third slice)
+
+`run_command` children run with no network on the platforms that can
+enforce it natively. On Linux the freshly forked child calls
+`unshare(CLONE_NEWUSER | CLONE_NEWNS | CLONE_NEWNET)` inside `pre_exec`
+and maps the original ids 1:1 (`setgroups` deny, then `uid_map`/`gid_map`
+with the ids read before the switch — after it the ids are unmapped and
+the unprivileged one-line write would be refused), leaving only a down
+loopback. Hosts that refuse unprivileged user namespaces (recent Ubuntu
+ships with `apparmor_restrict_unprivileged_userns=1`) fall back to a
+seccomp filter installed in the same `pre_exec`: `PR_SET_NO_NEW_PRIVS`
+followed by `PR_SET_SECCOMP` with a fixed program that lets every syscall
+through except `socket`/`socketpair` outside `AF_UNIX`, which fail with
+EAFNOSUPPORT; exec cannot undo the filter. On macOS the child compiles a
+Seatbelt profile that rejects `network*` before exec. Every mechanism is
+fail-closed: a refusal (namespace switch, id map, seccomp install,
+Seatbelt) fails the spawn like a refused cap, the child names the
+mechanism on stderr with an async-signal-safe `write`, and the evidence
+reports `network_isolated: true` only after one of them took hold. Tests
+count `/proc/net/dev` where namespaces work (probed by a throwaway
+`unshare`), open a `/dev/tcp` connection under the Linux fallback and the
+enforcement path alike, and drive `curl` into a Seatbelt refusal on macOS.
+
 
 ## Release automation and Render deployment (infrastructure slice)
 

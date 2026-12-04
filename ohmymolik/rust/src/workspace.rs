@@ -490,8 +490,10 @@ impl Workspace {
 
     /// Starts exactly one program, without a shell, with an empty
     /// environment, inside a workspace directory. Output is captured with a
-    /// per-stream cap and the process group ends at the timeout. The tool is
-    /// refused before doing anything on platforms without support.
+    /// per-stream cap and the process group ends at the timeout. The child
+    /// has no network access (fresh namespaces on Linux, a Seatbelt profile
+    /// on macOS) and hard resource caps; the tool is refused before doing
+    /// anything on platforms without support.
     fn run_command(&self, args: &Value) -> Result<String, &'static str> {
         if !self.executing {
             return Err("execution is not enabled for this workspace");
@@ -563,12 +565,7 @@ impl Workspace {
                 Ok(None) => {
                     if Instant::now() >= deadline {
                         timed_out = true;
-                        if Command::new("kill")
-                            .arg("-9")
-                            .arg(format!("-{}", child.id()))
-                            .output()
-                            .is_err()
-                        {
+                        if !exec_caps::kill_group(child.id()) {
                             let _ = child.kill();
                         }
                         break child.wait().map_err(|_| "cannot collect exit status")?;
@@ -592,6 +589,7 @@ impl Workspace {
             "signal": signal,
             "timed_out": timed_out,
             "duration_ms": duration.as_millis() as u64,
+            "network_isolated": true,
             "stdout": String::from_utf8_lossy(&stdout_bytes),
             "stdout_truncated": stdout_truncated,
             "stderr": String::from_utf8_lossy(&stderr_bytes),
@@ -855,8 +853,223 @@ mod exec_caps {
                 cap!("RLIMIT_CPU", libc::RLIMIT_CPU, MAX_EXEC_CPU_SECONDS);
                 cap!("RLIMIT_FSIZE", libc::RLIMIT_FSIZE, MAX_EXEC_FILE_BYTES);
                 cap!("RLIMIT_NOFILE", libc::RLIMIT_NOFILE, MAX_EXEC_OPEN_FILES);
+                // Ignored dispositions survive exec, so an ancestor that set
+                // `SIGXFSZ` to `SIG_IGN` (cargo does) would let a capped
+                // writer limp past the cap on EFBIG errors instead of dying;
+                // the file cap is the signal, so restore the default first.
+                let mut default: libc::sigaction = std::mem::zeroed();
+                default.sa_sigaction = libc::SIG_DFL;
+                if libc::sigaction(libc::SIGXFSZ, &default, std::ptr::null_mut()) != 0 {
+                    let label = concat!("oh-my-molik: resource cap refused: ", "SIGXFSZ\n");
+                    let _ = libc::write(2, label.as_ptr().cast(), label.len());
+                    return Err(io::Error::last_os_error());
+                }
+                isolate()?;
                 Ok(())
             });
+        }
+    }
+
+    /// Kills the child's whole process group directly instead of spawning
+    /// the `kill` utility: the group was recorded at spawn, `kill(2)` needs
+    /// no PATH lookup or extra process, and an ignored `SIGCHLD` inherited
+    /// by this process cannot neuter an external helper.
+    #[allow(unsafe_code)]
+    pub(super) fn kill_group(pgid: u32) -> bool {
+        // SAFETY: `kill` is a plain syscall wrapper; it touches no memory
+        // this process owns and its errno is what the caller checks.
+        unsafe { libc::kill(-(pgid as i32), libc::SIGKILL) == 0 }
+    }
+
+    // Stable kernel constants that libc 0.2.191 leaves undeclared on
+    // desktop Linux: the two prctl options that install a seccomp filter
+    // and the audit architecture token the filter pins itself to.
+    #[cfg(target_os = "linux")]
+    const PR_SET_NO_NEW_PRIVS: libc::c_int = 38;
+    #[cfg(target_os = "linux")]
+    const PR_SET_SECCOMP: libc::c_int = 22;
+    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+    const AUDIT_ARCH: libc::__u32 = 0xC000_003E;
+    #[cfg(all(target_os = "linux", target_arch = "aarch64"))]
+    const AUDIT_ARCH: libc::__u32 = 0xC000_00B7;
+
+    // The kernel ABI for handing `PR_SET_SECCOMP` its instruction list;
+    // libc 0.2.191 declares `sock_filter` for Linux but not this wrapper.
+    #[cfg(target_os = "linux")]
+    #[repr(C)]
+    struct SockFprog {
+        len: libc::c_ushort,
+        filter: *mut libc::sock_filter,
+    }
+
+    /// Denies every socket family except Unix at the syscall layer. This
+    /// is the fallback for hosts that refuse unprivileged user namespaces
+    /// (recent Ubuntu ships with `apparmor_restrict_unprivileged_userns=1`),
+    /// so the child still cannot reach any network: `socket` and
+    /// `socketpair` beyond `AF_UNIX` return `EAFNOSUPPORT`, everything else
+    /// passes untouched, and exec cannot undo the filter. Failure fails the
+    /// spawn, matching the namespaces rule: nothing runs without isolation.
+    #[cfg(all(
+        target_os = "linux",
+        any(target_arch = "x86_64", target_arch = "aarch64")
+    ))]
+    #[allow(unsafe_code)]
+    fn socket_filter() -> io::Result<()> {
+        extern "C" {
+            fn prctl(option: libc::c_int, ...) -> libc::c_int;
+        }
+        // SAFETY: the helpers only build static instruction entries. The
+        // program loads the syscall architecture and number, lets every
+        // syscall through except the two socket creators, and pins itself
+        // to the build architecture so a foreign caller cannot misparse
+        // the arguments.
+        let program: [libc::sock_filter; 11] = unsafe {
+            [
+                libc::BPF_STMT(
+                    (libc::BPF_LD | libc::BPF_W | libc::BPF_ABS) as libc::__u16,
+                    4,
+                ),
+                libc::BPF_JUMP(
+                    (libc::BPF_JEQ | libc::BPF_K) as libc::__u16,
+                    AUDIT_ARCH,
+                    0,
+                    8,
+                ),
+                libc::BPF_STMT(
+                    (libc::BPF_LD | libc::BPF_W | libc::BPF_ABS) as libc::__u16,
+                    0,
+                ),
+                libc::BPF_JUMP(
+                    (libc::BPF_JEQ | libc::BPF_K) as libc::__u16,
+                    libc::SYS_socket as libc::__u32,
+                    2,
+                    0,
+                ),
+                libc::BPF_JUMP(
+                    (libc::BPF_JEQ | libc::BPF_K) as libc::__u16,
+                    libc::SYS_socketpair as libc::__u32,
+                    1,
+                    0,
+                ),
+                libc::BPF_STMT(
+                    (libc::BPF_RET | libc::BPF_K) as libc::__u16,
+                    libc::SECCOMP_RET_ALLOW,
+                ),
+                libc::BPF_STMT(
+                    (libc::BPF_LD | libc::BPF_W | libc::BPF_ABS) as libc::__u16,
+                    16,
+                ),
+                libc::BPF_JUMP(
+                    (libc::BPF_JEQ | libc::BPF_K) as libc::__u16,
+                    libc::AF_UNIX as libc::__u32,
+                    0,
+                    1,
+                ),
+                libc::BPF_STMT(
+                    (libc::BPF_RET | libc::BPF_K) as libc::__u16,
+                    libc::SECCOMP_RET_ALLOW,
+                ),
+                libc::BPF_STMT(
+                    (libc::BPF_RET | libc::BPF_K) as libc::__u16,
+                    libc::SECCOMP_RET_ERRNO | libc::EAFNOSUPPORT as libc::c_uint,
+                ),
+                libc::BPF_STMT(
+                    (libc::BPF_RET | libc::BPF_K) as libc::__u16,
+                    libc::SECCOMP_RET_KILL_PROCESS,
+                ),
+            ]
+        };
+        let mut program = program;
+        let prog = SockFprog {
+            len: program.len() as libc::c_ushort,
+            filter: program.as_mut_ptr(),
+        };
+        // SAFETY: `prctl` reads only its arguments. `NO_NEW_PRIVS` must be
+        // set before the filter and `SECCOMP_MODE_FILTER` installs it so
+        // neither this child nor any exec'd program can undo the denial.
+        if unsafe {
+            prctl(PR_SET_NO_NEW_PRIVS, 1usize, 0usize, 0usize, 0usize) != 0
+                || prctl(PR_SET_SECCOMP, libc::SECCOMP_MODE_FILTER as usize, &prog) != 0
+        } {
+            let label = concat!("oh-my-molik: network isolation refused: ", "seccomp\n");
+            let _ = unsafe { libc::write(2, label.as_ptr().cast(), label.len()) };
+            return Err(io::Error::last_os_error());
+        }
+        Ok(())
+    }
+
+    /// Where the build architecture has no audit token the fallback cannot
+    /// pin the filter, so refusing it keeps the spawn fail-closed.
+    #[cfg(all(
+        target_os = "linux",
+        not(any(target_arch = "x86_64", target_arch = "aarch64"))
+    ))]
+    fn socket_filter() -> io::Result<()> {
+        Err(io::Error::other("socket filter unsupported here"))
+    }
+
+    /// Denies every network access the child could attempt: on Linux the
+    /// child moves into fresh user, mount and network namespaces (loopback
+    /// only, down, and no host interfaces), falling back to the seccomp
+    /// socket filter where the host refuses user namespaces; on macOS the
+    /// child compiles a Seatbelt profile that rejects `network*`. Failure
+    /// fails the spawn, matching the caps rule: nothing runs without its
+    /// isolation.
+    #[allow(unsafe_code)]
+    fn isolate() -> io::Result<()> {
+        #[cfg(target_os = "linux")]
+        {
+            // The ids must be read before the namespace switch: afterwards
+            // they are unmapped and `getuid` reports the overflow uid, which
+            // no longer matches the caller's identity in the parent and
+            // makes the one-line map an unprivileged write may establish.
+            let uid = unsafe { libc::getuid() };
+            let gid = unsafe { libc::getgid() };
+            // SAFETY: `unshare` detaches this fresh child into its own
+            // namespaces before exec; it touches no parent-owned state and
+            // returns an errno on refusal.
+            let flags = libc::CLONE_NEWUSER | libc::CLONE_NEWNS | libc::CLONE_NEWNET;
+            if unsafe { libc::unshare(flags) } != 0 {
+                // Hardened hosts refuse unprivileged user namespaces; the
+                // socket filter denies the families directly instead. The
+                // switch is silent so the child keeps a clean stderr, and a
+                // refusal to install the filter still fails the spawn.
+                socket_filter()?;
+                return Ok(());
+            }
+            // Map the original ids 1:1 so the workspace stays accessible;
+            // without the map the child runs as nobody and loses its files.
+            std::fs::write("/proc/self/setgroups", "deny")?;
+            std::fs::write("/proc/self/uid_map", format!("0 {uid} 1\n"))?;
+            std::fs::write("/proc/self/gid_map", format!("0 {gid} 1\n"))?;
+            Ok(())
+        }
+        #[cfg(target_os = "macos")]
+        {
+            // SAFETY: `sandbox_init` compiles the profile into the calling
+            // (freshly forked) process before exec and returns an error
+            // buffer on failure, which this caller frees; it touches no
+            // parent-owned state.
+            extern "C" {
+                fn sandbox_init(
+                    profile: *const libc::c_char,
+                    flags: u64,
+                    errorbuf: *mut *mut libc::c_char,
+                ) -> libc::c_int;
+                fn sandbox_free_error(errorbuf: *mut libc::c_char);
+            }
+            let profile = concat!("(version 1)(allow default)(deny network*)\0");
+            let mut error: *mut libc::c_char = std::ptr::null_mut();
+            let status = unsafe { sandbox_init(profile.as_ptr().cast(), 0, &mut error) };
+            if status != 0 {
+                let label = "oh-my-molik: network isolation refused: seatbelt\n";
+                let _ = unsafe { libc::write(2, label.as_ptr().cast(), label.len()) };
+                if !error.is_null() {
+                    unsafe { sandbox_free_error(error) };
+                }
+                return Err(io::Error::last_os_error());
+            }
+            Ok(())
         }
     }
 }

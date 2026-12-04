@@ -1,0 +1,11 @@
+{
+  "name": "ascii-studio",
+  "private": true,
+  "type": "module",
+  "description": "ASCII art studio: WebGPU glyph engine scenes + converter tools",
+  "scripts": {
+    "start": "python3 -m http.server 8080",
+    "check": "node scripts/check-wgsl.mjs"
+  },
+  "devDependencies-note": "wgsl_reflect is an optional offline checker: npm i --no-save wgsl_reflect"
+}
