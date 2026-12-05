@@ -820,6 +820,7 @@
   }
 
   function newSession(initialFolder = "") {
+    if (!harnesses.length) return;
     const id = crypto.randomUUID();
     dialog(
       "New code session",
@@ -1305,7 +1306,7 @@
             "session-empty",
           ),
         );
-      root.querySelector("#codeNew").disabled = !synchronized;
+      root.querySelector("#codeNew").disabled = !synchronized || !harnesses.length;
       const more = root.querySelector("#codeMore");
       more.hidden = !nextCursor;
       more.disabled = !synchronized || libraryLoading;

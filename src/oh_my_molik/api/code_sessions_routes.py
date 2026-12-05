@@ -21,10 +21,10 @@ from oh_my_molik.application.code_sessions import (
 )
 from oh_my_molik.application.code_sessions.models import CodeMode
 from oh_my_molik.application.errors import ApplicationUnavailableError
+from oh_my_molik.application.harness_catalog import harness_catalog
 from oh_my_molik.application.session_events import EventOverflowError
 from oh_my_molik.config.model_refs import split_provider_model_ref
 from oh_my_molik.core.json_types import JsonObject, JsonValue, load_json_value
-from oh_my_molik.harnesses.catalog import harness_catalog
 
 from .admin_routes import admin_page_response
 from .dependencies import get_services

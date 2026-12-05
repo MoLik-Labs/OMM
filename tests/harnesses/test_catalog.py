@@ -1,6 +1,6 @@
 """The discovery catalog must not advertise CLI clients as browser adapters."""
 
-from oh_my_molik.harnesses.catalog import harness_catalog
+from oh_my_molik.application.harness_catalog import harness_catalog
 
 
 def test_only_implemented_browser_adapter_can_be_selected() -> None:
