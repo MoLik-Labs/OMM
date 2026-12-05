@@ -24,6 +24,7 @@ from oh_my_molik.application.errors import ApplicationUnavailableError
 from oh_my_molik.application.session_events import EventOverflowError
 from oh_my_molik.config.model_refs import split_provider_model_ref
 from oh_my_molik.core.json_types import JsonObject, JsonValue, load_json_value
+from oh_my_molik.harnesses.catalog import harness_catalog
 
 from .admin_routes import admin_page_response
 from .dependencies import get_services
@@ -73,7 +74,9 @@ class AnswerPayload(CommandPayload):
 
 def _code(services: ApiServices) -> CodeApplicationPort:
     if services.code is None:
-        raise CodeUnavailableError("Code sessions is unavailable in this FCC runtime.")
+        raise CodeUnavailableError(
+            "Code sessions is unavailable in this Oh My Molik runtime."
+        )
     return services.code
 
 
@@ -94,6 +97,13 @@ async def bootstrap(services: ApiServices = Depends(get_services)) -> JsonObject
         "storage": code.storage_status(),
         "startup": services.requests.catalog_status(),
         "harnesses": [{"id": "codex", "name": "Codex"}],
+        "harness_catalog": harness_catalog(
+            browser_available=available, browser_message=message
+        ),
+        "workspace": {
+            "scope": "execution_host",
+            "message": "Folders and harness processes belong to the Oh My Molik server, not this browser. Separate sessions do not isolate shared project files.",
+        },
         "epoch": code.epoch,
         "models": [model.model_dump(mode="json") for model in catalog.models],
         "default_model": catalog.default_model,

@@ -26,9 +26,18 @@
   <em>Independent open-source project. Not affiliated with or endorsed by Anthropic. Claude and Claude Code are trademarks of Anthropic.</em>
 </p>
 
-Oh My Molik (OMM) is an open-source gateway that connects coding agents,
-editors and API clients to cloud or local model providers. Configure routing in
-the Admin UI, then use a supported launcher or one of the compatible APIs.
+Oh My Molik (OMM) is an open-source coding-harness project with the FCC model
+routing and compatibility layer integrated inside. Its web control plane manages
+providers and persistent Code sessions; compatible CLI launchers connect other
+coding harnesses to the same provider routing.
+
+**What runs today:** the supported Python runtime provides the web control plane,
+FCC-compatible APIs and Codex-backed browser Code sessions. Claude Code, OpenCode,
+Aider and other launchers are CLI integrations, not interchangeable browser
+session adapters yet. The standalone Rust harness remains experimental.
+On Render, coding processes and project folders live on the server; a browser
+cannot directly execute a harness or edit folders on your own computer.
+See the [harness-platform roadmap](docs/ohmymolik/harness-platform-plan.vi.md).
 
 This repository grew out of [MoLik-Labs/FCC](https://github.com/MoLik-Labs/FCC),
 a fork of [Alishahryar1/free-claude-code](https://github.com/Alishahryar1/free-claude-code);

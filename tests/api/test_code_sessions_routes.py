@@ -150,6 +150,10 @@ async def test_code_library_has_one_harness_and_no_native_work_on_open(
     client, _, harness, _, _ = code_api
     bootstrap = await client.get("/admin/api/code/bootstrap")
     assert response_object(bootstrap)["harnesses"] == [{"id": "codex", "name": "Codex"}]
+    discovery = response_object(bootstrap)
+    entries = object_array(discovery["harness_catalog"])
+    assert [entry["id"] for entry in entries if entry["browser_sessions"]] == ["codex"]
+    assert object_payload(discovery["workspace"])["scope"] == "execution_host"
     session = await create_session(code_api)
     detail = await client.get(f"/admin/api/code/sessions/{session['id']}")
     assert detail.status_code == 200

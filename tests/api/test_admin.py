@@ -269,7 +269,7 @@ def test_admin_page_uses_installed_version(
     response = _local_client(create_test_app()).get("/admin")
 
     assert response.status_code == 200
-    assert "<p>Server Control · v9.8.7</p>" in response.text
+    assert "<p>Harness Control · v9.8.7</p>" in response.text
     assert 'href="https://github.com/MoLik-Labs/OMM"' in response.text
     assert 'target="_blank"' in response.text
     assert 'rel="noopener noreferrer"' in response.text

@@ -107,3 +107,30 @@
   justify-content: flex-end;
   margin-top: 20px;
 }
+
+/* Capability discovery remains distinct from executable session adapters. */
+.code-harness-catalog {
+  border: 1px solid var(--border-color, #526267);
+  padding: 16px;
+  margin-block: 16px;
+  border-radius: 4px;
+}
+.code-harness-catalog summary {
+  cursor: pointer;
+  font-family: monospace;
+  font-weight: 600;
+}
+.code-harness-catalog .code-field {
+  max-width: 36rem;
+  margin-block: 14px;
+}
+.code-harness-catalog code {
+  display: inline-block;
+  margin-inline-end: 12px;
+  padding: 8px;
+  font-family: monospace;
+  user-select: all;
+}
+.code-harness-catalog button {
+  margin-block: 8px;
+}

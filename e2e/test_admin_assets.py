@@ -208,7 +208,7 @@ def test_admin_loads_current_release_assets_before_rendering_dynamic_content(
 
     expect(page.locator('[data-provider="nvidia_nim"]')).to_be_visible()
     expect(page.locator(".brand p")).to_have_text(
-        f"Server Control · v{package_version()}"
+        f"Harness Control · v{package_version()}"
     )
     logo_link = page.get_by_role("link", name="Open Oh My Molik on GitHub")
     expect(logo_link).to_be_visible()

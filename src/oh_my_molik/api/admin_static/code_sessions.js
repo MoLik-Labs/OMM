@@ -10,6 +10,7 @@
     modeControl,
     providerDraft = null,
     harnesses = [],
+    harnessCatalog = [],
     catalog = [],
     catalogLoaded = false,
     catalogPhase = "starting",
@@ -371,8 +372,13 @@
     render(!before && outputChanged);
   }
   function olderCatalog(candidate, version = catalogTarget) {
-    return candidate && version && (candidate.generation_id < version.generation_id ||
-      (candidate.generation_id === version.generation_id && candidate.catalog_revision < version.catalog_revision));
+    return (
+      candidate &&
+      version &&
+      (candidate.generation_id < version.generation_id ||
+        (candidate.generation_id === version.generation_id &&
+          candidate.catalog_revision < version.catalog_revision))
+    );
   }
   async function readBootstrap() {
     const token = syncToken;
@@ -380,19 +386,33 @@
     const controller = new AbortController();
     catalogController = controller;
     try {
-      const data = await api(`${base}/bootstrap`, { signal: controller.signal });
-      if (request !== catalogRequest || token !== syncToken || (epoch && data.epoch !== epoch) || olderCatalog(data.startup) || olderCatalog(data.startup, catalogVersion)) return false;
+      const data = await api(`${base}/bootstrap`, {
+        signal: controller.signal,
+      });
+      if (
+        request !== catalogRequest ||
+        token !== syncToken ||
+        (epoch && data.epoch !== epoch) ||
+        olderCatalog(data.startup) ||
+        olderCatalog(data.startup, catalogVersion)
+      )
+        return false;
       if (data.startup) catalogVersion = data.startup;
       available = data.available;
       catalogPhase = data.startup?.catalog || "ready";
       catalogProviders = data.startup?.providers || {};
       catalog = data.models;
       harnesses = data.harnesses;
+      harnessCatalog = data.harness_catalog || [];
       catalogLoaded = true;
       availabilityNotice = data.message || "";
       return true;
     } catch (error) {
-      if (error.name !== "AbortError" && request === catalogRequest && token === syncToken) {
+      if (
+        error.name !== "AbortError" &&
+        request === catalogRequest &&
+        token === syncToken
+      ) {
         availabilityNotice = error.message;
         if (!catalogLoaded) catalogPhase = "failed";
       }
@@ -414,7 +434,8 @@
         const refreshed = await readBootstrap();
         render();
         if (!refreshed && !catalogAgain) {
-          if (!document.hidden) catalogRetryTimer = setTimeout(() => void bootstrap(), 500);
+          if (!document.hidden)
+            catalogRetryTimer = setTimeout(() => void bootstrap(), 500);
           return false;
         }
       }
@@ -734,13 +755,78 @@
     root.append(node);
     node.showModal();
   }
-  function newSession() {
+  function renderHarnessCatalog() {
+    const container = root.querySelector("#codeHarnessCatalog");
+    if (!container) return;
+    const signature = JSON.stringify(harnessCatalog);
+    if (container.dataset.catalog === signature) return;
+    const previous = container.querySelector("select")?.value;
+    container.dataset.catalog = signature;
+    container.replaceChildren(
+      element("summary", "[ Harness directory / execution locations ]"),
+    );
+    const select = element("select");
+    select.id = "codeHarnessDirectory";
+    label(container, "Explore a harness", select);
+    for (const entry of harnessCatalog) {
+      select.append(
+        new Option(
+          `${entry.name} · ${entry.browser_sessions ? "browser adapter" : "CLI integration"}`,
+          entry.id,
+        ),
+      );
+    }
+    if (harnessCatalog.some((entry) => entry.id === previous))
+      select.value = previous;
+    const description = element("p", "", "code-notice");
+    description.setAttribute("role", "status");
+    const command = element("code");
+    const copy = button("Copy launcher name", async () => {
+      const entry = harnessCatalog.find((item) => item.id === select.value);
+      if (!entry) return;
+      try {
+        await navigator.clipboard.writeText(entry.launcher);
+        description.textContent =
+          "Launcher name copied. Run it in a configured local checkout or installation; this does not start a server session.";
+      } catch {
+        description.textContent =
+          "Clipboard unavailable. Select and copy the launcher name below.";
+      }
+    });
+    const describe = () => {
+      const entry = harnessCatalog.find((item) => item.id === select.value);
+      command.textContent = entry?.launcher || "";
+      copy.disabled = !entry;
+      description.textContent = !entry
+        ? "Loading harness capabilities…"
+        : entry.browser_sessions
+          ? entry.selectable
+            ? "Browser sessions supported on this server."
+            : entry.message || "Browser sessions are not ready on this server."
+          : entry.message;
+    };
+    select.addEventListener("change", describe);
+    container.append(
+      description,
+      command,
+      copy,
+      element(
+        "p",
+        "A launcher integration is not a browser execution adapter. Installation is not checked here. Remote browser folders belong to the server. A local-machine bridge and additional browser adapters are roadmap work.",
+        "code-notice",
+      ),
+    );
+    describe();
+  }
+
+  function newSession(initialFolder = "") {
     const id = crypto.randomUUID();
     dialog(
       "New code session",
       (form, context) => {
         const harness = element("select");
-        harness.append(new Option("Codex", "codex"));
+        for (const entry of harnesses)
+          harness.append(new Option(entry.name, entry.id));
         const folder = element("input");
         folder.required = true;
         folder.autocomplete = "off";
@@ -794,26 +880,27 @@
             }
           }
         });
+        if (typeof initialFolder === "string" && initialFolder)
+          setFolder(initialFolder);
         row.append(folder, browse);
         field.append(caption, row, lineBreakNotice, manual);
         form.append(field);
         form.append(
           element(
             "p",
-            "Choose an existing folder on the computer running FCC. You can also enter its path manually.",
+            "Choose a folder on the Oh My Molik server. On Render this is a server path, not a folder on your device. Sessions have separate conversations but share files when using the same folder.",
             "code-notice",
           ),
         );
-        return readFolder;
+        return () => ({ cwd: readFolder(), harness: harness.value });
       },
       "Create session",
-      async (readFolder, context) => {
+      async (readSelection, context) => {
         await api(`${base}/sessions`, {
           method: "POST",
           body: JSON.stringify({
             session_id: id,
-            harness: "codex",
-            cwd: readFolder(),
+            ...readSelection(),
           }),
         });
         if (context.isOpen()) navigate(id);
@@ -861,11 +948,15 @@
   function selectionError(record) {
     if (!record?.session) return "";
     if (providerDraft) return "Choose a model for the selected provider.";
-    if (!catalogLoaded) return catalogPhase === "starting" ? "Models are loading…" : "Model list unavailable.";
+    if (!catalogLoaded)
+      return catalogPhase === "starting"
+        ? "Models are loading…"
+        : "Model list unavailable.";
     const model = catalog.find((model) => model.id === record.session.model);
-    if (!model) return catalogProviders[record.session.provider_id] === "starting"
-      ? "Models for the selected provider are loading…"
-      : "Selected model is unavailable. Choose another model.";
+    if (!model)
+      return catalogProviders[record.session.provider_id] === "starting"
+        ? "Models for the selected provider are loading…"
+        : "Selected model is unavailable. Choose another model.";
     if (
       record.session.reasoning_effort &&
       !model.reasoning_efforts.includes(record.session.reasoning_effort)
@@ -876,8 +967,11 @@
 
   function selectionLoading(record) {
     if (!catalogLoaded) return catalogPhase === "starting";
-    return !!record?.session && !catalog.some((model) => model.id === record.session.model) &&
-      catalogProviders[record.session.provider_id] === "starting";
+    return (
+      !!record?.session &&
+      !catalog.some((model) => model.id === record.session.model) &&
+      catalogProviders[record.session.provider_id] === "starting"
+    );
   }
 
   function remove() {
@@ -899,7 +993,7 @@
         form.append(
           element(
             "p",
-            "This deletes the conversation from FCC and Codex history. Your project files stay in place.",
+            "This deletes the conversation from Oh My Molik and Codex history. Your project files stay in place.",
           ),
         );
       },
@@ -1044,7 +1138,13 @@
       deletionMessage.hidden = true;
       deletion.setAttribute("aria-describedby", deletionMessage.id);
       const deletionGroup = element("div");
-      deletionGroup.append(deletion, deletionMessage);
+      const freshSession = button("New session · same folder", () => {
+        const cwd = records.get(id)?.session?.cwd;
+        if (cwd) newSession(cwd);
+      });
+      freshSession.title =
+        "New conversation, same files. This does not create an isolated workspace.";
+      deletionGroup.append(freshSession, deletion, deletionMessage);
       const header = UI.header(
         "← Code sessions",
         () => navigate(null),
@@ -1087,7 +1187,11 @@
       activity.id = "codeActivity";
       activity.setAttribute("role", "status");
       activity.hidden = true;
-      transcript.append(older, element("div", undefined, "code-items"), activity);
+      transcript.append(
+        older,
+        element("div", undefined, "code-items"),
+        activity,
+      );
       const composer = UI.composer(
         "code",
         saved(id).draft || "",
@@ -1113,7 +1217,7 @@
       create.id = "codeNew";
       const header = UI.libraryHeader(
         "Code sessions",
-        "Work with Codex in a project folder.",
+        "Run coding conversations on the Oh My Molik host. Select supported harnesses; FCC supplies model routing.",
         create,
       );
       const search = UI.search("Search titles and folders", query, (value) => {
@@ -1143,7 +1247,9 @@
       const library = element("div", undefined, "session-list");
       library.id = "codeLibrary";
       const wrapper = element("div", undefined, "session-library");
-      wrapper.append(header, search, message, library, more);
+      const explorer = element("details", undefined, "code-harness-catalog");
+      explorer.id = "codeHarnessCatalog";
+      wrapper.append(header, explorer, search, message, library, more);
       root.append(wrapper);
     }
     rendered = selected || "library";
@@ -1160,6 +1266,7 @@
       (!connected ? "Connecting…" : !synchronized ? "Synchronizing…" : "");
     message.hidden = !message.textContent;
     if (!selected) {
+      renderHarnessCatalog();
       const library = root.querySelector("#codeLibrary");
       for (const child of [...library.children])
         if (!child.dataset.id || !visibleIds.includes(child.dataset.id))
@@ -1303,10 +1410,7 @@
       isBusy ||
       pending(record);
     const sessionDisabled =
-      !ready(record) ||
-      isBusy ||
-      pending(record) ||
-      settingsPending;
+      !ready(record) || isBusy || pending(record) || settingsPending;
     const disabled = sessionDisabled || !catalogLoaded || !catalog.length;
     const provider =
       providerDraft?.provider || record?.session?.provider_id || "";
@@ -1709,7 +1813,12 @@
   });
   window.CodeSessions = {
     setProviderNames(providers) {
-      providerNames = new Map(providers.map((provider) => [provider.provider_id, provider.display_name]));
+      providerNames = new Map(
+        providers.map((provider) => [
+          provider.provider_id,
+          provider.display_name,
+        ]),
+      );
     },
     initialize(client) {
       api = client;

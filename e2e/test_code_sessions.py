@@ -2294,3 +2294,43 @@ def test_code_composer_fits_viewport_and_preserves_focus(
         + visible_bounds(page.locator("#codeComposer"))["height"]
         <= height
     )
+
+
+def test_harness_directory_distinguishes_cli_from_browser_execution(
+    page: Page, admin_base_url: str, code_control: CodeControl
+):
+    page.goto(f"{admin_base_url}/admin/code")
+    directory = page.locator("#codeHarnessCatalog")
+    directory.locator("summary").click()
+    picker = page.get_by_role("combobox", name="Explore a harness", exact=True)
+    expect(picker.locator("option")).to_have_count(11)
+    picker.select_option("claude")
+    expect(directory).to_contain_text("browser session adapter is not implemented")
+    expect(directory.locator("code")).to_have_text("fcc-claude")
+    expect(directory).to_contain_text("Installation is not checked")
+    page.get_by_role("button", name="New code session", exact=True).click()
+    expect(
+        page.get_by_role("combobox", name="Harness", exact=True).locator("option")
+    ).to_have_count(1)
+    expect(page.get_by_role("dialog")).to_contain_text("not a folder on your device")
+    assert code_control.harness.connections == []
+
+
+def test_new_conversation_same_folder_preserves_original_draft(
+    page: Page, admin_base_url: str, tmp_path: Path, code_control: CodeControl
+):
+    original = create_session(page, admin_base_url, tmp_path)
+    page.get_by_role("textbox", name="Message", exact=True).fill("Keep this draft")
+    page.get_by_role("button", name="New session · same folder", exact=True).click()
+    expect(page.get_by_role("textbox", name="Folder", exact=True)).to_have_value(
+        str(tmp_path)
+    )
+    expect(page.get_by_role("dialog")).to_contain_text("share files")
+    page.get_by_role("button", name="Create session", exact=True).click()
+    expect(page).not_to_have_url(original)
+    expect(page.get_by_role("textbox", name="Message", exact=True)).to_have_value("")
+    page.goto(original)
+    expect(page.get_by_role("textbox", name="Message", exact=True)).to_have_value(
+        "Keep this draft"
+    )
+    assert code_control.harness.connections == []
