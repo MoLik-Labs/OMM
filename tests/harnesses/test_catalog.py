@@ -43,9 +43,13 @@ def test_each_catalog_launcher_has_a_real_packaged_entrypoint() -> None:
     import tomllib
     from pathlib import Path
 
-    project = tomllib.loads(
+    document: object = tomllib.loads(
         (Path(__file__).resolve().parents[2] / "pyproject.toml").read_text()
     )
-    scripts = project["project"]["scripts"]
+    assert isinstance(document, dict)
+    project = document["project"]
+    assert isinstance(project, dict)
+    scripts = project["scripts"]
+    assert isinstance(scripts, dict)
     for entry in harness_catalog(browser_available=True, browser_message=None):
         assert entry["launcher"] in scripts

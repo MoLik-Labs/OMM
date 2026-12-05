@@ -4,13 +4,6 @@ Launcher compatibility is distinct from the bidirectional browser session
 protocol. Adding a name here never enables native execution or session creation.
 """
 
-from __future__ import annotations
-
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from oh_my_molik.core.json_types import JsonObject
-
 _CLIENTS = (
     ("codex", "Codex", "fcc-codex"),
     ("claude", "Claude Code", "fcc-claude"),
@@ -28,7 +21,7 @@ _CLIENTS = (
 
 def harness_catalog(
     *, browser_available: bool, browser_message: str | None
-) -> list[JsonObject]:
+) -> list[dict[str, str | bool | None]]:
     """Describe implemented surfaces without probing executables or credentials."""
     return [
         {
