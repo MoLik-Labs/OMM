@@ -2334,3 +2334,32 @@ def test_new_conversation_same_folder_preserves_original_draft(
         "Keep this draft"
     )
     assert code_control.harness.connections == []
+
+
+def test_browser_files_are_saved_in_workspace_and_added_to_draft(
+    page: Page, admin_base_url: str, tmp_path: Path
+):
+    create_session(page, admin_base_url, tmp_path)
+    composer = page.get_by_role("textbox", name="Message", exact=True)
+    composer.fill("Please inspect these files")
+    page.locator('input[type="file"]').set_input_files(
+        [
+            {
+                "name": "alpha.py",
+                "mimeType": "text/x-python",
+                "buffer": b"print('alpha')\n",
+            },
+            {"name": "beta.txt", "mimeType": "text/plain", "buffer": b"beta contents"},
+        ]
+    )
+    expect(page.get_by_text("Added beta.txt to workspace.", exact=True)).to_be_visible()
+    draft = composer.input_value()
+    assert draft.startswith("Please inspect these files\nFile: omm-upload-")
+    assert "alpha.py" in draft and "beta.txt" in draft
+    alpha = list(tmp_path.glob("omm-upload-*/alpha.py"))
+    beta = list(tmp_path.glob("omm-upload-*/beta.txt"))
+    assert len(alpha) == len(beta) == 1
+    assert alpha[0].read_bytes() == b"print('alpha')\n"
+    assert beta[0].read_bytes() == b"beta contents"
+    page.reload()
+    expect(composer).to_have_value(draft)
