@@ -39,6 +39,8 @@ def harness_catalog(
             "message": (
                 browser_message
                 if harness_id == "codex" or harness_id in selectable_ids
+                else "Experimental Hermes browser adapter is disabled or unavailable. CLI launcher remains supported."
+                if harness_id == "hermes"
                 else "CLI integration only. A browser session adapter is not implemented."
             ),
         }

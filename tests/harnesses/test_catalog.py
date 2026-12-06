@@ -53,3 +53,14 @@ def test_each_catalog_launcher_has_a_real_packaged_entrypoint() -> None:
     assert isinstance(scripts, dict)
     for entry in harness_catalog(browser_available=True, browser_message=None):
         assert entry["launcher"] in scripts
+
+
+def test_opt_in_hermes_does_not_make_unavailable_codex_selectable() -> None:
+    entries = harness_catalog(
+        browser_available=True, browser_message=None, browser_ids={"hermes"}
+    )
+    assert [entry["id"] for entry in entries if entry["selectable"]] == ["hermes"]
+    assert (
+        next(entry for entry in entries if entry["id"] == "codex")["browser_sessions"]
+        is True
+    )

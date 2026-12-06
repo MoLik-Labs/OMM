@@ -6,6 +6,7 @@ and local deletion is explicitly refused rather than pretending to erase it.
 """
 
 import asyncio
+import hashlib
 import json
 import os
 import shutil
@@ -149,7 +150,10 @@ class HermesHarnessFactory:
             ModelCatalog(catalog.models, selected.wire_slug),
         )
         # A changed model always opens a new process with a fresh managed overlay.
-        return HermesSelection(context, model, None, mode, f"hermes:{model}")
+        fingerprint = hashlib.sha256(
+            f"{model}\0{context.proxy_root_url}\0{settings.proxy_auth_token}\0{catalog!r}".encode()
+        ).hexdigest()
+        return HermesSelection(context, model, None, mode, f"hermes:{fingerprint}")
 
     async def open_history(self, cwd: str, sink: EventSink) -> HermesConnection:
         raise CodeConflictError(
@@ -199,7 +203,8 @@ class HermesConnection:
 
     def supports(self, selection: HarnessSelection) -> bool:
         return (
-            isinstance(selection, HermesSelection)
+            self._process.running
+            and isinstance(selection, HermesSelection)
             and selection.configuration_key == self._key
         )
 
@@ -285,6 +290,7 @@ class HermesConnection:
         except asyncio.CancelledError:
             raise
         except Exception:
+            await self._process.close()
             # Do not expose native error text containing tokens or paths.
             await self._sink(
                 HarnessEvent(

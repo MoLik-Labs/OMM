@@ -151,3 +151,15 @@ Engine registry, provider overlay của runtime, event projector, quyền tươn
 và tích hợp browser vẫn chưa hoàn thành. Process owner hiện chỉ nhận command/env
 từ code tin cậy, không có endpoint cho browser truyền shell command. Bước kế tiếp
 là registry + Hermes connection adapter; không được bật selector trước mốc đó.
+
+### Tiến độ H1: adapter opt-in đã được nối (chưa xác nhận live)
+
+Đã thêm engine registry theo session, schema 6 giữ lịch sử cũ, model catalog theo
+engine, managed provider launch, text/tool projection, duyệt quyền native, Stop
+và native load/model reassert. Có integration test với ACP subprocess giả lập;
+chưa xác nhận tương thích bằng Hermes thật. Mặc định vẫn tắt bằng feature flag.
+
+Xem [hướng dẫn vận hành thử nghiệm](hermes-web-operations.vi.md). Các dòng trạng
+thái "chưa nối" phía trên là lịch sử mốc trước, được cập nhật bởi mục này. H1
+**chưa đạt tiêu chí release** trước live smoke và required CI. Native deletion
+vẫn bị từ chối rõ ràng; không được đổi thành no-op để làm giao diện có vẻ xong.
