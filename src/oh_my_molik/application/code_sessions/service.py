@@ -176,6 +176,7 @@ class CodeService:
         return {
             key: [model.model_dump(mode="json") for model in factory.catalog().models]
             for key, factory in self._engines.items()
+            if key != "codex"
         }
 
     def _factory(self, harness: str) -> HarnessFactory:

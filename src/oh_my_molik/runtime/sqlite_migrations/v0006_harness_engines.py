@@ -34,6 +34,10 @@ def upgrade(connection: sqlite3.Connection) -> None:
     replacement = original.replace(
         "CHECK(harness = 'codex')", "CHECK(harness IN ('codex','hermes'))"
     )
+    if replacement == original and "CHECK(harness IN ('codex','hermes'))" in original:
+        # Some supported historical fixtures/imports retain the newer CHECK
+        # while downgrading the version/columns. No rebuild is needed there.
+        return
     if replacement == original:
         raise sqlite3.DatabaseError(
             "Unrecognized harness constraint; saved data was preserved"

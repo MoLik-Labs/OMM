@@ -180,7 +180,10 @@ class HermesACPClient:
                             method == "session/request_permission"
                             and self._on_permission is not None
                         ):
-                            if request_id in self._permissions or len(self._permissions) >= 32:
+                            if (
+                                request_id in self._permissions
+                                or len(self._permissions) >= 32
+                            ):
                                 raise RuntimeError(
                                     "Too many outstanding permission requests"
                                 )
