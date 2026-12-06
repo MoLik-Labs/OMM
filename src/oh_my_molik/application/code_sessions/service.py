@@ -169,7 +169,7 @@ class CodeService:
                 "name": "Codex" if key == "codex" else "Hermes Agent (experimental)",
             }
             for key, factory in self._engines.items()
-            if factory.availability()[0] or key == "codex" and len(self._engines) == 1
+            if factory.availability()[0] or (key == "codex" and len(self._engines) == 1)
         ]
 
     def model_catalogs(self) -> JsonObject:
