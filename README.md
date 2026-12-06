@@ -39,6 +39,18 @@ On Render, coding processes and project folders live on the server; a browser
 cannot directly execute a harness or edit folders on your own computer.
 See the [harness-platform roadmap](docs/ohmymolik/harness-platform-plan.vi.md).
 
+### Hermes engine integration (in progress)
+
+[Hermes Agent by Nous Research](https://github.com/NousResearch/hermes-agent)
+(MIT) is credited as the upstream execution engine; OMM is not its author.
+The existing `fcc-hermes` launcher routes models through FCC. A new ACP client
+provides initialize/new/load/prompt/cancel and ordered session notifications,
+with unsupported permission requests cancelled by default. It is transport
+infrastructure, **not yet a working Hermes browser-session adapter**.
+See the [long-term Hermes integration plan (Vietnamese)](docs/ohmymolik/hermes-integration-plan.vi.md)
+for engine routing, web workspace/terminal, remote runners, memory/skills,
+security gates, performance measurement and release criteria.
+
 This repository grew out of [MoLik-Labs/FCC](https://github.com/MoLik-Labs/FCC),
 a fork of [Alishahryar1/free-claude-code](https://github.com/Alishahryar1/free-claude-code);
 the `fcc-*` launcher commands remain the FCC integration layer. The Python
