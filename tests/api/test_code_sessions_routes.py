@@ -392,3 +392,36 @@ async def test_folder_picker_only_opens_on_an_explicit_post(
     assert (await client.get("/admin/api/code/folder-picker")).status_code == 405
     assert (await client.get("/admin/code")).status_code == 200
     assert (await client.get("/admin/api/code/bootstrap")).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_workspace_upload_returns_real_path_and_never_overwrites(
+    code_api: tuple[httpx.AsyncClient, CodeService, FakeHarness, Path, FastAPI],
+) -> None:
+    client, _, _, folder, _ = code_api
+    session = await create_session(code_api)
+    url = f"/admin/api/code/sessions/{session['id']}/files"
+    first = await client.post(url, params={"name": "sample.py"}, content=b"print(1)")
+    assert first.status_code == 201
+    path = string_payload(response_object(first)["path"])
+    assert (folder / path).read_bytes() == b"print(1)"
+    second = await client.post(url, params={"name": "sample.py"}, content=b"print(2)")
+    assert second.status_code == 201
+    assert string_payload(response_object(second)["path"]) != path
+    assert (folder / path).read_bytes() == b"print(1)"
+    rejected = await client.post(url, params={"name": "../escape.py"}, content=b"bad")
+    assert rejected.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_workspace_upload_is_bounded(
+    code_api: tuple[httpx.AsyncClient, CodeService, FakeHarness, Path, FastAPI],
+) -> None:
+    client, _, _, _, _ = code_api
+    session = await create_session(code_api)
+    response = await client.post(
+        f"/admin/api/code/sessions/{session['id']}/files",
+        params={"name": "large.bin"},
+        content=b"x" * (8 * 1024 * 1024 + 1),
+    )
+    assert response.status_code == 413

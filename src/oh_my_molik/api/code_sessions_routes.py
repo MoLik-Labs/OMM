@@ -1,5 +1,6 @@
 """Admin commands, snapshots and SSE for coding conversations."""
 
+import asyncio
 import base64
 import json
 from collections.abc import AsyncIterator, Mapping
@@ -23,6 +24,7 @@ from oh_my_molik.application.code_sessions.models import CodeMode
 from oh_my_molik.application.errors import ApplicationUnavailableError
 from oh_my_molik.application.harness_catalog import harness_catalog
 from oh_my_molik.application.session_events import EventOverflowError
+from oh_my_molik.application.workspace_uploads import MAX_UPLOAD_BYTES, store_upload
 from oh_my_molik.config.model_refs import split_provider_model_ref
 from oh_my_molik.core.json_types import JsonObject, JsonValue, load_json_value
 
@@ -192,6 +194,36 @@ async def detail(
     return _detail_payload(
         await _code(services).get_detail(session_id, include_item_ids=include_item_ids)
     )
+
+
+@router.post("/admin/api/code/sessions/{session_id}/files", status_code=201)
+async def upload_workspace_file(
+    session_id: str,
+    request: Request,
+    name: str = Query(min_length=1, max_length=200),
+    services: ApiServices = Depends(get_services),
+) -> JsonObject:
+    snapshot = await _code(services).get_detail(session_id)
+    if snapshot.session.status != "ready":
+        raise HTTPException(status_code=409, detail="Session is not ready.")
+    content = bytearray()
+    async for chunk in request.stream():
+        if len(content) + len(chunk) > MAX_UPLOAD_BYTES:
+            raise HTTPException(
+                status_code=413, detail="Each file must be at most 8 MiB."
+            )
+        content.extend(chunk)
+    try:
+        path = await asyncio.to_thread(
+            store_upload, snapshot.session.cwd, name, bytes(content)
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except OSError as exc:
+        raise HTTPException(
+            status_code=409, detail="Workspace is not writable."
+        ) from exc
+    return {"path": path, "size": len(content)}
 
 
 @router.get("/admin/api/code/sessions/{session_id}/items")

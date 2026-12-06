@@ -1206,6 +1206,50 @@
           void stop();
         },
       );
+      const fileInput = element("input");
+      fileInput.type = "file";
+      fileInput.multiple = true;
+      fileInput.hidden = true;
+      const uploadStatus = element("span", "", "code-upload-status");
+      uploadStatus.setAttribute("role", "status");
+      const uploadButton = button("＋ Add files", () => fileInput.click());
+      uploadButton.title =
+        "Copy files to this server workspace (8 MiB each). Files persist independently of the conversation.";
+      fileInput.addEventListener("change", async () => {
+        const files = Array.from(fileInput.files || []);
+        uploadButton.disabled = true;
+        try {
+          for (const file of files) {
+            if (file.size > 8 * 1024 * 1024)
+              throw new Error(`${file.name}: maximum file size is 8 MiB.`);
+            uploadStatus.textContent = `Uploading ${file.name}…`;
+            const response = await fetch(
+              `${base}/sessions/${encodeURIComponent(id)}/files?name=${encodeURIComponent(file.name)}`,
+              {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/octet-stream" },
+                body: file,
+              },
+            );
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.detail || "Upload failed");
+            const input = composer.querySelector("textarea");
+            const previous = saved(id).draft || "";
+            input.value = `${previous}${previous ? "\n" : ""}File: ${result.path}`;
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+            uploadStatus.textContent = `Added ${file.name} to workspace.`;
+          }
+        } catch (error) {
+          uploadStatus.textContent = error.message;
+        } finally {
+          uploadButton.disabled = false;
+          fileInput.value = "";
+        }
+      });
+      composer
+        .querySelector(".session-composer-actions")
+        .prepend(uploadButton, fileInput, uploadStatus);
       const contextUsage = element("span", "", "code-context-usage");
       contextUsage.id = "codeContextUsage";
       contextUsage.setAttribute("role", "status");
@@ -1306,7 +1350,8 @@
             "session-empty",
           ),
         );
-      root.querySelector("#codeNew").disabled = !synchronized || !harnesses.length;
+      root.querySelector("#codeNew").disabled =
+        !synchronized || !harnesses.length;
       const more = root.querySelector("#codeMore");
       more.hidden = !nextCursor;
       more.disabled = !synchronized || libraryLoading;

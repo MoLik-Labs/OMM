@@ -216,3 +216,18 @@ UI directory/copy launcher; lựa chọn create-session lấy từ bootstrap; ne
 same-folder với cảnh báo file dùng chung; đồng bộ mark và định vị chính.
 Các mục P1–P6 chưa triển khai trong đợt này. Không tự deploy lên Render/Vercel,
 không mua tài nguyên và không cài/chạy harness trên máy người dùng.
+
+### Thêm file từ trình duyệt vào workspace
+
+Trong một Code session đã tạo, chọn **＋ Add files** ở composer. Có thể chọn
+nhiều file; mỗi file tối đa 8 MiB. File được chép nguyên byte vào thư mục riêng
+`omm-upload-…/tên-file` dưới workspace của session, không ghi đè file hiện có.
+Đường dẫn tương đối được thêm vào bản nháp để yêu cầu agent đọc/xử lý file.
+Đây là file thật trên server, không phải attachment chỉ tồn tại trong chat.
+
+Không tự chạy file hay giải nén archive. Chưa nhập nguyên cây thư mục, chưa có
+file explorer/editor hoặc terminal PTY tương tác trong trang. File vẫn còn sau
+khi xóa hội thoại; giới hạn lưu trữ và tính bền vững phụ thuộc server/volume
+(Render ephemeral disk không bảo đảm giữ file sau restart/deploy). Workspace
+và các tiến trình trong đó là tài nguyên quản trị đáng tin cậy, không phải
+sandbox chống tiến trình độc hại. Route dùng cùng bảo vệ admin như Code API.
