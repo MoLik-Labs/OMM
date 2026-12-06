@@ -155,9 +155,10 @@ class HermesACPClient:
     ) -> None:
         if self._closed or request_id not in self._permissions:
             raise ConnectionError("Hermes permission request is no longer active")
+        # Claim before yielding: even a failed write must not be replayed.
+        self._permissions.remove(request_id)
         async with asyncio.timeout(self._timeout):
             await self._write({"jsonrpc": "2.0", "id": request_id, "result": result})
-        self._permissions.remove(request_id)
 
     async def _read(self) -> None:
         try:
@@ -169,6 +170,8 @@ class HermesACPClient:
                 if message.get("jsonrpc") != "2.0":
                     raise ValueError("Invalid Hermes JSON-RPC version")
                 request_id = message.get("id")
+                if isinstance(request_id, bool):
+                    raise ValueError("Boolean JSON-RPC IDs are invalid")
                 method = message.get("method")
                 if isinstance(method, str):
                     if isinstance(request_id, (str, int)):
@@ -211,7 +214,7 @@ class HermesACPClient:
                             )
                         else:
                             future.set_result(_object(message.get("result")))
-        except (ValueError, OSError, RuntimeError) as exc:
+        except Exception as exc:
             self._fail(exc)
         finally:
             self._closed = True

@@ -151,3 +151,21 @@ async def test_interactive_permission_does_not_block_reader_and_cannot_replay() 
     with pytest.raises(ConnectionError):
         await client.respond_permission(99, {"outcome": {"outcome": "cancelled"}})
     await client.close()
+
+
+@pytest.mark.asyncio
+async def test_callback_failure_fails_pending_request_without_leaking_reader_task() -> (
+    None
+):
+    reader = asyncio.StreamReader()
+
+    async def update(params: dict[str, object]) -> None:
+        raise LookupError("test callback failure")
+
+    client = HermesACPClient(reader, MemoryWriter(), update, timeout=1)
+    task = asyncio.create_task(client.initialize())
+    await asyncio.sleep(0)
+    reader.feed_data(b'{"jsonrpc":"2.0","method":"session/update","params":{}}\n')
+    with pytest.raises(LookupError):
+        await task
+    await client.close()
