@@ -79,9 +79,15 @@ class HermesACPClient:
         )
         self._pending[request_id] = future
         try:
-            await self._write(
-                {"jsonrpc": "2.0", "id": request_id, "method": method, "params": params}
-            )
+            async with asyncio.timeout(self._timeout):
+                await self._write(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": request_id,
+                        "method": method,
+                        "params": params,
+                    }
+                )
             return await asyncio.wait_for(
                 future, self._timeout if timeout is None else timeout
             )
@@ -129,12 +135,15 @@ class HermesACPClient:
     async def cancel(self, session_id: str) -> None:
         if self._closed:
             raise ConnectionError("Hermes ACP connection is closed")
-        await self._write(
-            {
-                "jsonrpc": "2.0",
-                "method": "session/cancel",
-                "params": {"sessionId": session_id},
-            }
+        await asyncio.wait_for(
+            self._write(
+                {
+                    "jsonrpc": "2.0",
+                    "method": "session/cancel",
+                    "params": {"sessionId": session_id},
+                }
+            ),
+            self._timeout,
         )
 
     async def _read(self) -> None:

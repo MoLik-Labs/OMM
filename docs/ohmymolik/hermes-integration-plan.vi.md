@@ -136,3 +136,18 @@ Không đánh đồng có launcher hoặc transport với đã có adapter end-t
 
 Mỗi PR ghi rõ phạm vi đã chạy, chưa chạy và giới hạn còn lại. Không merge khi
 required CI đỏ; không quảng cáo tính năng roadmap như đã sử dụng được.
+
+### Tiến độ bổ sung: process owner và subprocess tests
+
+`runtime/hermes_process.py` đã có process owner: spawn không qua shell, handshake
+ACP trước khi trả client, reader 1 MiB, drain stderr không lưu nội dung nhạy cảm,
+close idempotent được shield khỏi cancellation, cleanup khi handshake lỗi/hủy.
+POSIX dùng process group; Windows dùng taskkill tree (cần CI Windows xác nhận).
+Có kiểm thử bằng Python subprocess thật cho new/prompt, stderr flood, timeout,
+hủy start và cấm start lại. **Peer thử nghiệm không phải Hermes Agent thật.**
+Transport cũng đã có timeout cho stdin bị nghẽn, ngoài timeout chờ RPC response.
+
+Engine registry, provider overlay của runtime, event projector, quyền tương tác
+và tích hợp browser vẫn chưa hoàn thành. Process owner hiện chỉ nhận command/env
+từ code tin cậy, không có endpoint cho browser truyền shell command. Bước kế tiếp
+là registry + Hermes connection adapter; không được bật selector trước mốc đó.

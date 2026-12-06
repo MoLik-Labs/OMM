@@ -107,3 +107,23 @@ async def test_cancel_is_notification_not_shell_command() -> None:
         "params": {"sessionId": "s1"},
     }
     await client.close()
+
+
+@pytest.mark.asyncio
+async def test_timeout_also_bounds_blocked_stdin() -> None:
+    class BlockedWriter:
+        def write(self, data: bytes) -> None:
+            pass
+
+        async def drain(self) -> None:
+            await asyncio.Event().wait()
+
+    client = HermesACPClient(asyncio.StreamReader(), BlockedWriter(), timeout=0.01)
+    start = asyncio.get_running_loop().time()
+    try:
+        with pytest.raises(TimeoutError):
+            await asyncio.wait_for(client.initialize(), 0.5)
+        assert asyncio.get_running_loop().time() - start < 0.3
+        assert client.pending_count == 0
+    finally:
+        await client.close()

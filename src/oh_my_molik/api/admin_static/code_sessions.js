@@ -757,7 +757,7 @@
   }
   function renderHarnessCatalog() {
     const container = root.querySelector("#codeHarnessCatalog");
-    if (!container) return;
+    if (!container || !harnessCatalog.length) return;
     const signature = JSON.stringify(harnessCatalog);
     if (container.dataset.catalog === signature) return;
     const previous = container.querySelector("select")?.value;
