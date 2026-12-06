@@ -43,11 +43,15 @@ class HermesACPClient:
         on_update: Callable[[dict[str, object]], Awaitable[None]] | None = None,
         *,
         timeout: float = 30,
+        on_permission: Callable[[str | int, dict[str, object]], Awaitable[None]]
+        | None = None,
     ) -> None:
         self._reader = reader
         self._writer = writer
         self._on_update = on_update
         self._timeout = timeout
+        self._on_permission = on_permission
+        self._permissions: set[str | int] = set()
         self._sequence = 0
         self._pending: dict[int, asyncio.Future[dict[str, object]]] = {}
         self._lock = asyncio.Lock()
@@ -146,6 +150,15 @@ class HermesACPClient:
             self._timeout,
         )
 
+    async def respond_permission(
+        self, request_id: str | int, result: dict[str, object]
+    ) -> None:
+        if self._closed or request_id not in self._permissions:
+            raise ConnectionError("Hermes permission request is no longer active")
+        async with asyncio.timeout(self._timeout):
+            await self._write({"jsonrpc": "2.0", "id": request_id, "result": result})
+        self._permissions.remove(request_id)
+
     async def _read(self) -> None:
         try:
             while line := await self._reader.readline():
@@ -163,6 +176,19 @@ class HermesACPClient:
                             "jsonrpc": "2.0",
                             "id": request_id,
                         }
+                        if (
+                            method == "session/request_permission"
+                            and self._on_permission is not None
+                        ):
+                            if len(self._permissions) >= 32:
+                                raise RuntimeError(
+                                    "Too many outstanding permission requests"
+                                )
+                            self._permissions.add(request_id)
+                            await self._on_permission(
+                                request_id, _object(message.get("params"))
+                            )
+                            continue
                         if method == "session/request_permission":
                             response["result"] = {"outcome": {"outcome": "cancelled"}}
                         else:
@@ -195,6 +221,7 @@ class HermesACPClient:
 
     async def close(self) -> None:
         self._closed = True
+        self._permissions.clear()
         self._fail(ConnectionError("Hermes ACP connection closed"))
         if self._task is not None:
             self._task.cancel()

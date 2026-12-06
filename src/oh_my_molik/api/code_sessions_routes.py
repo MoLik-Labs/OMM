@@ -43,7 +43,7 @@ class CommandPayload(BaseModel):
 class CreatePayload(CommandPayload):
     session_id: str
     cwd: str = Field(min_length=1, max_length=4096)
-    harness: Literal["codex"] = "codex"
+    harness: Literal["codex", "hermes"] = "codex"
 
 
 class FolderPickerPayload(CommandPayload):
@@ -98,9 +98,12 @@ async def bootstrap(services: ApiServices = Depends(get_services)) -> JsonObject
         "message": message,
         "storage": code.storage_status(),
         "startup": services.requests.catalog_status(),
-        "harnesses": [{"id": "codex", "name": "Codex"}],
+        "harnesses": code.browser_harnesses(),
+        "models_by_harness": code.model_catalogs(),
         "harness_catalog": harness_catalog(
-            browser_available=available, browser_message=message
+            browser_available=available,
+            browser_message=message,
+            browser_ids={str(entry["id"]) for entry in code.browser_harnesses()},
         ),
         "workspace": {
             "scope": "execution_host",
@@ -181,7 +184,9 @@ async def create(
     payload: CreatePayload, services: ApiServices = Depends(get_services)
 ) -> JsonObject:
     return _session_payload(
-        await _code(services).create_session(payload.session_id, payload.cwd)
+        await _code(services).create_session(
+            payload.session_id, payload.cwd, payload.harness
+        )
     )
 
 

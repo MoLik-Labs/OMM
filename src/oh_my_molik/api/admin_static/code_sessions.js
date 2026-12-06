@@ -12,6 +12,8 @@
     harnesses = [],
     harnessCatalog = [],
     catalog = [],
+    defaultCatalog = [],
+    engineCatalogs = {},
     catalogLoaded = false,
     catalogPhase = "starting",
     catalogVersion = null,
@@ -401,7 +403,11 @@
       available = data.available;
       catalogPhase = data.startup?.catalog || "ready";
       catalogProviders = data.startup?.providers || {};
-      catalog = data.models;
+      defaultCatalog = data.models;
+      engineCatalogs = data.models_by_harness || {};
+      catalog =
+        engineCatalogs[records.get(selected)?.session?.harness || "codex"] ||
+        defaultCatalog;
       harnesses = data.harnesses;
       harnessCatalog = data.harness_catalog || [];
       catalogLoaded = true;
@@ -828,6 +834,9 @@
         const harness = element("select");
         for (const entry of harnesses)
           harness.append(new Option(entry.name, entry.id));
+        const currentHarness = records.get(selected)?.session?.harness;
+        if (harnesses.some((entry) => entry.id === currentHarness))
+          harness.value = currentHarness;
         const folder = element("input");
         folder.required = true;
         folder.autocomplete = "off";
@@ -1196,7 +1205,7 @@
       const composer = UI.composer(
         "code",
         saved(id).draft || "",
-        "Ask Codex to work on this folder…",
+        "Ask the agent to work on this folder…",
         (value) => {
           save(id, { ...saved(id), draft: value });
           renderControls();
@@ -1302,13 +1311,22 @@
 
   function render(outputChanged = false) {
     if (!root) return;
+    catalog =
+      engineCatalogs[records.get(selected)?.session?.harness || "codex"] ||
+      defaultCatalog;
     if (rendered !== (selected || "library")) shell();
     const message = root.querySelector("#codeNotice");
     message.textContent =
       notice ||
       availabilityNotice ||
       syncNotice ||
-      (!connected ? "Connecting…" : !synchronized ? "Synchronizing…" : "");
+      (!connected
+        ? "Connecting…"
+        : !synchronized
+          ? "Synchronizing…"
+          : records.get(selected)?.session?.harness === "hermes"
+            ? "Experimental Hermes ACP: native deletion/reconciliation are unavailable. Config mode only; review tool permissions. This is not an isolated workspace."
+            : "");
     message.hidden = !message.textContent;
     if (!selected) {
       renderHarnessCatalog();
@@ -1449,7 +1467,12 @@
         : record?.session?.status === "deleting"
           ? "Deleting…"
           : "Delete";
+    deletion.title =
+      record?.session?.harness === "hermes"
+        ? "Hermes native history deletion is not supported by ACP. This action is disabled; no deletion is claimed."
+        : "Delete conversation and native history";
     deletion.disabled =
+      record?.session?.harness === "hermes" ||
       !synchronized ||
       !record?.loaded ||
       record.session?.status === "deleting" ||
@@ -1482,7 +1505,8 @@
     );
     harnessControl.select.disabled = true;
     modeControl.select.value = record?.session?.mode || "config";
-    modeControl.select.disabled = sessionDisabled;
+    modeControl.select.disabled =
+      sessionDisabled || record?.session?.harness === "hermes";
     const model = catalog.find((model) => model.id === record?.session?.model),
       effort =
         record?.session?.reasoning_effort ||
@@ -1494,7 +1518,8 @@
     reasoningControl.update(options, effort);
     for (const option of reasoningControl.select.options)
       option.disabled = !model?.reasoning_efforts.includes(option.value);
-    reasoningControl.select.disabled = disabled || !model;
+    reasoningControl.select.disabled =
+      disabled || !model || record?.session?.harness === "hermes";
     const selectionMessage = root.querySelector("#codeSelectionError"),
       deletionMessage = root.querySelector("#codeDeletionError");
     selectionMessage.textContent = selectionError(record);
@@ -1523,7 +1548,11 @@
     if (!node) {
       node = UI.message(
         item.kind === "user" ? "user" : "assistant",
-        item.kind === "user" ? "You" : "Codex",
+        item.kind === "user"
+          ? "You"
+          : records.get(selected)?.session?.harness === "hermes"
+            ? "Hermes"
+            : "Codex",
       );
       node.classList.add("code-item");
       node.dataset.id = item.id;

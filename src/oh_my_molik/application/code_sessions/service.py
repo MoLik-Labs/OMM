@@ -2,7 +2,7 @@
 
 import asyncio
 import uuid
-from collections.abc import AsyncGenerator, Callable, Coroutine, Sequence
+from collections.abc import AsyncGenerator, Callable, Coroutine, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -78,9 +78,18 @@ class _SessionRuntime:
 
 
 class CodeService:
-    def __init__(self, store: CodeStore, harness: HarnessFactory) -> None:
+    def __init__(
+        self,
+        store: CodeStore,
+        harness: HarnessFactory,
+        *,
+        engines: Mapping[str, HarnessFactory] | None = None,
+    ) -> None:
         self._store = store
         self._harness = harness
+        if engines and set(engines) - {"hermes"}:
+            raise ValueError("Only the Hermes additional engine is supported")
+        self._engines = {"codex": harness, **(engines or {})}
         self._owners: dict[str, _SessionRuntime] = {}
         self._gates: dict[str, _SessionGate] = {}
         self._version = 0
@@ -147,10 +156,33 @@ class CodeService:
     def availability(self) -> tuple[bool, str | None]:
         if not self._accepting:
             return False, self._message
-        return self._harness.availability()
+        results = [factory.availability() for factory in self._engines.values()]
+        return (True, None) if any(ready for ready, _ in results) else results[0]
 
     def catalog(self) -> CodeCatalog:
         return self._harness.catalog()
+
+    def browser_harnesses(self) -> list[JsonObject]:
+        return [
+            {
+                "id": key,
+                "name": "Codex" if key == "codex" else "Hermes Agent (experimental)",
+            }
+            for key, factory in self._engines.items()
+            if factory.availability()[0] or key == "codex" and len(self._engines) == 1
+        ]
+
+    def model_catalogs(self) -> JsonObject:
+        return {
+            key: [model.model_dump(mode="json") for model in factory.catalog().models]
+            for key, factory in self._engines.items()
+        }
+
+    def _factory(self, harness: str) -> HarnessFactory:
+        factory = self._engines.get(harness)
+        if factory is None:
+            raise CodeValidationError("This harness is not enabled on this server.")
+        return factory
 
     def begin_shutdown(self) -> None:
         self._stopping = True
@@ -284,13 +316,22 @@ class CodeService:
             raise CodeNotFoundError("Code session was deleted.")
         return owner
 
-    async def create_session(self, session_id: str, cwd: str) -> CodeSession:
-        return await self._command(self._create(session_id, cwd))
+    async def create_session(
+        self, session_id: str, cwd: str, harness: str = "codex"
+    ) -> CodeSession:
+        return await self._command(self._create(session_id, cwd, harness))
 
-    async def _create(self, session_id: str, cwd: str) -> CodeSession:
+    async def _create(self, session_id: str, cwd: str, harness: str) -> CodeSession:
         await self._wait_for_store()
         self._require_available()
         _validate_id(session_id)
+        factory = self._factory(harness)
+        if harness == "hermes" and not factory.availability()[0]:
+            raise CodeUnavailableError(
+                factory.availability()[1] or "Hermes is unavailable"
+            )
+        if harness not in {"codex", "hermes"}:
+            raise CodeValidationError("Unknown harness")
         try:
             folder = Path(cwd).expanduser().resolve(strict=True)
             if not folder.is_dir():
@@ -301,7 +342,10 @@ class CodeService:
             ) from None
         session = await self._store.create(
             CodeSession(
-                id=session_id, cwd=str(folder), model=self.catalog().default_model
+                id=session_id,
+                cwd=str(folder),
+                model=factory.catalog().default_model,
+                harness="hermes" if harness == "hermes" else "codex",
             )
         )
         owner = await self._owner(session.id)
@@ -390,7 +434,7 @@ class CodeService:
             self._editable(owner, revision)
             updates = owner.state.settings_updates(changes)
             catalog = (
-                self.catalog()
+                self._factory(owner.state.session.harness).catalog()
                 if changes.keys() & {"model", "reasoning_effort"}
                 else None
             )
@@ -440,7 +484,7 @@ class CodeService:
             self._editable(owner, revision)
             owner.state.check_can_send()
             selected = owner.state.session
-        selection = await self._harness.prepare(
+        selection = await self._factory(selected.harness).prepare(
             selected.model, selected.reasoning_effort, selected.mode
         )
         async with self._locked(owner):
@@ -1086,7 +1130,9 @@ class CodeService:
             if thread_id is not None:
                 connection = owner.connection
                 if connection is None:
-                    connection = await self._harness.open_history(
+                    connection = await self._factory(
+                        owner.state.session.harness
+                    ).open_history(
                         owner.state.session.cwd, lambda event: self._event(owner, event)
                     )
                     owner.connection, owner.generation = (

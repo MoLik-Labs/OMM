@@ -127,3 +127,27 @@ async def test_timeout_also_bounds_blocked_stdin() -> None:
         assert client.pending_count == 0
     finally:
         await client.close()
+
+
+@pytest.mark.asyncio
+async def test_interactive_permission_does_not_block_reader_and_cannot_replay() -> None:
+    reader = asyncio.StreamReader()
+    writer = MemoryWriter()
+    permissions: list[str | int] = []
+
+    async def permission(request_id: str | int, params: dict[str, object]) -> None:
+        permissions.append(request_id)
+
+    client = HermesACPClient(reader, writer, on_permission=permission, timeout=1)
+    task = asyncio.create_task(client.initialize())
+    await asyncio.sleep(0)
+    reader.feed_data(
+        b'{"jsonrpc":"2.0","id":99,"method":"session/request_permission","params":{}}\n'
+    )
+    reader.feed_data(b'{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1}}\n')
+    await task
+    assert permissions == [99]
+    await client.respond_permission(99, {"outcome": {"outcome": "cancelled"}})
+    with pytest.raises(ConnectionError):
+        await client.respond_permission(99, {"outcome": {"outcome": "cancelled"}})
+    await client.close()

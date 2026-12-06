@@ -23,6 +23,8 @@ class HermesProcess:
         on_update: Callable[[dict[str, object]], Awaitable[None]] | None = None,
         *,
         timeout: float = 30,
+        on_permission: Callable[[str | int, dict[str, object]], Awaitable[None]]
+        | None = None,
     ) -> None:
         if not command:
             raise ValueError("Hermes requires a command")
@@ -31,6 +33,7 @@ class HermesProcess:
         self._cwd = cwd
         self._on_update = on_update
         self._timeout = timeout
+        self._on_permission = on_permission
         self._process: asyncio.subprocess.Process | None = None
         self._client: HermesACPClient | None = None
         self._stderr: asyncio.Task[None] | None = None
@@ -67,6 +70,7 @@ class HermesProcess:
                 self._process.stdin,
                 self._on_update,
                 timeout=self._timeout,
+                on_permission=self._on_permission,
             )
             await self._client.initialize()
             return self._client
