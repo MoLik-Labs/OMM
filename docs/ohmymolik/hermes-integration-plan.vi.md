@@ -163,3 +163,27 @@ Xem [hướng dẫn vận hành thử nghiệm](hermes-web-operations.vi.md). C�
 thái "chưa nối" phía trên là lịch sử mốc trước, được cập nhật bởi mục này. H1
 **chưa đạt tiêu chí release** trước live smoke và required CI. Native deletion
 vẫn bị từ chối rõ ràng; không được đổi thành no-op để làm giao diện có vẻ xong.
+
+### Tiến độ H2: workspace explorer và editor văn bản
+
+Code sessions đã có panel **Workspace / files + editor** dùng chung cho các
+engine: duyệt thư mục lazy với phân trang, mở file UTF-8 tối đa 512 KiB, chỉnh
+sửa và lưu bằng SHA-256 revision để từ chối ghi đè một bản cũ. Bản nháp editor
+được giữ trong sessionStorage của tab trình duyệt, gồm cả khi reload; đây không
+phải bản sao lưu server. Có nút thêm đường dẫn file vào prompt và so sánh với
+bản server đã load. Lưu giữ CRLF nếu file thuần CRLF, giữ permission rwx nhưng
+không giữ setuid/setgid, không tự chạy file.
+
+Lưu file được serialize với command admission của **cùng session** và bị chặn
+khi session đang chạy/chờ quyền. Session khác cùng folder và các tiến trình bên
+ngoài không tham gia lock đó: revision check là optimistic, không phải filesystem
+CAS hay sandbox. Không dùng editor để ghi đồng thời với agent ở session khác.
+
+Explorer không theo symlink, không mở `.git`, FIFO/device/socket hoặc binary.
+Duyệt theo thứ tự filesystem, tối đa 200 entry/trang, cửa sổ offset tối đa 10.000;
+đây không phải directory snapshot. Editor chỉ sửa file đã có: thêm file vẫn qua
+Add files; create/rename/delete/download và upload nguyên folder chưa có trong
+mốc này. Terminal PTY và remote runner vẫn chưa triển khai.
+
+CI lưu screenshot desktop/mobile của workspace editor từ browser E2E để review;
+screenshot synthetic không chứng minh mọi cấu hình triển khai đều đúng giao diện.

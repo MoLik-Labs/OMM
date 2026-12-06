@@ -54,6 +54,12 @@ validation against a pinned Hermes release; deterministic subprocess tests are
 not proof of live compatibility. Config mode only; reasoning overrides and
 native history deletion/reconciliation are not supported. It is not a sandbox.
 See the [operator checklist](docs/ohmymolik/hermes-web-operations.vi.md) before use.
+
+Code sessions also include a lazy workspace explorer and a UTF-8 text editor
+(up to 512 KiB/file), with revision-checked saves, per-tab draft recovery and
+file-to-prompt references. `.git`, symlinks and special files are not opened.
+Saving is blocked while that session is active; other sessions sharing its
+folder are not isolated. This is not yet a terminal/web IDE or remote runner.
 See the [long-term Hermes integration plan (Vietnamese)](docs/ohmymolik/hermes-integration-plan.vi.md)
 for engine routing, web workspace/terminal, remote runners, memory/skills,
 security gates, performance measurement and release criteria.

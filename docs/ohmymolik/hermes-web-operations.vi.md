@@ -57,8 +57,11 @@ chứa key/prompt nhạy cảm. Không chuyển sang full_access chỉ để là
   của phiên Hermes bị khóa; backend cũng từ chối và không báo xóa thành công.
 - OMM giữ transcript trong database, nhưng chưa có native history reconciliation
   cho các event bị mất do crash. Không tự replay tool/prompt có side effect.
-- Không có editor, cây file, PTY web, remote runner hoặc memory/skills UI trong
-  mốc này. Upload file không đồng nghĩa đã có một web IDE hoàn chỉnh.
+- Có workspace explorer và editor UTF-8 512 KiB/file, lưu có kiểm tra revision,
+  draft theo tab và nút thêm file vào prompt. Editor không mở `.git`/symlink và
+  chỉ sửa file hiện có. Chưa có PTY web, remote runner hoặc memory/skills UI;
+  đây chưa phải web IDE hoàn chỉnh. Draft là dữ liệu plaintext trong browser
+  sessionStorage; không dùng trên máy/browser profile không đáng tin cậy.
 - Cờ thử nghiệm không cài Hermes, không cấp persistent disk và không cô lập file
   giữa những session dùng cùng workspace.
 

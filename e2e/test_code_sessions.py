@@ -2390,3 +2390,8 @@ def test_workspace_editor_saves_restores_draft_and_rejects_external_changes(
     expect(workspace).to_contain_text("File changed on the server")
     expect(editor).to_have_value("my unsaved work")
     assert target.read_text() == "external change"
+    page.set_viewport_size({"width": 1440, "height": 1000})
+    page.screenshot(path="test-results/workspace-editor-desktop.png", full_page=True)
+    page.set_viewport_size({"width": 390, "height": 844})
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    page.screenshot(path="test-results/workspace-editor-mobile.png", full_page=True)

@@ -270,6 +270,15 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Upload workspace editor previews
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: workspace-preview-${{ runner.os }}-${{ runner.arch }}-${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: test-results/workspace-editor-*.png
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Upload Playwright failure artifacts
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
