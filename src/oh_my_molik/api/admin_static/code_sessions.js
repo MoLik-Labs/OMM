@@ -10,7 +10,10 @@
     modeControl,
     providerDraft = null,
     harnesses = [],
+    harnessCatalog = [],
     catalog = [],
+    defaultCatalog = [],
+    engineCatalogs = {},
     catalogLoaded = false,
     catalogPhase = "starting",
     catalogVersion = null,
@@ -371,8 +374,13 @@
     render(!before && outputChanged);
   }
   function olderCatalog(candidate, version = catalogTarget) {
-    return candidate && version && (candidate.generation_id < version.generation_id ||
-      (candidate.generation_id === version.generation_id && candidate.catalog_revision < version.catalog_revision));
+    return (
+      candidate &&
+      version &&
+      (candidate.generation_id < version.generation_id ||
+        (candidate.generation_id === version.generation_id &&
+          candidate.catalog_revision < version.catalog_revision))
+    );
   }
   async function readBootstrap() {
     const token = syncToken;
@@ -380,19 +388,37 @@
     const controller = new AbortController();
     catalogController = controller;
     try {
-      const data = await api(`${base}/bootstrap`, { signal: controller.signal });
-      if (request !== catalogRequest || token !== syncToken || (epoch && data.epoch !== epoch) || olderCatalog(data.startup) || olderCatalog(data.startup, catalogVersion)) return false;
+      const data = await api(`${base}/bootstrap`, {
+        signal: controller.signal,
+      });
+      if (
+        request !== catalogRequest ||
+        token !== syncToken ||
+        (epoch && data.epoch !== epoch) ||
+        olderCatalog(data.startup) ||
+        olderCatalog(data.startup, catalogVersion)
+      )
+        return false;
       if (data.startup) catalogVersion = data.startup;
       available = data.available;
       catalogPhase = data.startup?.catalog || "ready";
       catalogProviders = data.startup?.providers || {};
-      catalog = data.models;
+      defaultCatalog = data.models;
+      engineCatalogs = data.models_by_harness || {};
+      catalog =
+        engineCatalogs[records.get(selected)?.session?.harness || "codex"] ||
+        defaultCatalog;
       harnesses = data.harnesses;
+      harnessCatalog = data.harness_catalog || [];
       catalogLoaded = true;
       availabilityNotice = data.message || "";
       return true;
     } catch (error) {
-      if (error.name !== "AbortError" && request === catalogRequest && token === syncToken) {
+      if (
+        error.name !== "AbortError" &&
+        request === catalogRequest &&
+        token === syncToken
+      ) {
         availabilityNotice = error.message;
         if (!catalogLoaded) catalogPhase = "failed";
       }
@@ -414,7 +440,8 @@
         const refreshed = await readBootstrap();
         render();
         if (!refreshed && !catalogAgain) {
-          if (!document.hidden) catalogRetryTimer = setTimeout(() => void bootstrap(), 500);
+          if (!document.hidden)
+            catalogRetryTimer = setTimeout(() => void bootstrap(), 500);
           return false;
         }
       }
@@ -734,13 +761,82 @@
     root.append(node);
     node.showModal();
   }
-  function newSession() {
+  function renderHarnessCatalog() {
+    const container = root.querySelector("#codeHarnessCatalog");
+    if (!container || !harnessCatalog.length) return;
+    const signature = JSON.stringify(harnessCatalog);
+    if (container.dataset.catalog === signature) return;
+    const previous = container.querySelector("select")?.value;
+    container.dataset.catalog = signature;
+    container.replaceChildren(
+      element("summary", "[ Harness directory / execution locations ]"),
+    );
+    const select = element("select");
+    select.id = "codeHarnessDirectory";
+    label(container, "Explore a harness", select);
+    for (const entry of harnessCatalog) {
+      select.append(
+        new Option(
+          `${entry.name} · ${entry.browser_sessions ? "browser adapter" : "CLI integration"}`,
+          entry.id,
+        ),
+      );
+    }
+    if (harnessCatalog.some((entry) => entry.id === previous))
+      select.value = previous;
+    const description = element("p", "", "code-notice");
+    description.setAttribute("role", "status");
+    const command = element("code");
+    const copy = button("Copy launcher name", async () => {
+      const entry = harnessCatalog.find((item) => item.id === select.value);
+      if (!entry) return;
+      try {
+        await navigator.clipboard.writeText(entry.launcher);
+        description.textContent =
+          "Launcher name copied. Run it in a configured local checkout or installation; this does not start a server session.";
+      } catch {
+        description.textContent =
+          "Clipboard unavailable. Select and copy the launcher name below.";
+      }
+    });
+    const describe = () => {
+      const entry = harnessCatalog.find((item) => item.id === select.value);
+      command.textContent = entry?.launcher || "";
+      copy.disabled = !entry;
+      description.textContent = !entry
+        ? "Loading harness capabilities…"
+        : entry.browser_sessions
+          ? entry.selectable
+            ? "Browser sessions supported on this server."
+            : entry.message || "Browser sessions are not ready on this server."
+          : entry.message;
+    };
+    select.addEventListener("change", describe);
+    container.append(
+      description,
+      command,
+      copy,
+      element(
+        "p",
+        "A launcher integration is not a browser execution adapter. Installation is not checked here. Remote browser folders belong to the server. A local-machine bridge and additional browser adapters are roadmap work.",
+        "code-notice",
+      ),
+    );
+    describe();
+  }
+
+  function newSession(initialFolder = "") {
+    if (!harnesses.length) return;
     const id = crypto.randomUUID();
     dialog(
       "New code session",
       (form, context) => {
         const harness = element("select");
-        harness.append(new Option("Codex", "codex"));
+        for (const entry of harnesses)
+          harness.append(new Option(entry.name, entry.id));
+        const currentHarness = records.get(selected)?.session?.harness;
+        if (harnesses.some((entry) => entry.id === currentHarness))
+          harness.value = currentHarness;
         const folder = element("input");
         folder.required = true;
         folder.autocomplete = "off";
@@ -794,26 +890,27 @@
             }
           }
         });
+        if (typeof initialFolder === "string" && initialFolder)
+          setFolder(initialFolder);
         row.append(folder, browse);
         field.append(caption, row, lineBreakNotice, manual);
         form.append(field);
         form.append(
           element(
             "p",
-            "Choose an existing folder on the computer running FCC. You can also enter its path manually.",
+            "Choose a folder on the Oh My Molik server. On Render this is a server path, not a folder on your device. Sessions have separate conversations but share files when using the same folder.",
             "code-notice",
           ),
         );
-        return readFolder;
+        return () => ({ cwd: readFolder(), harness: harness.value });
       },
       "Create session",
-      async (readFolder, context) => {
+      async (readSelection, context) => {
         await api(`${base}/sessions`, {
           method: "POST",
           body: JSON.stringify({
             session_id: id,
-            harness: "codex",
-            cwd: readFolder(),
+            ...readSelection(),
           }),
         });
         if (context.isOpen()) navigate(id);
@@ -861,11 +958,15 @@
   function selectionError(record) {
     if (!record?.session) return "";
     if (providerDraft) return "Choose a model for the selected provider.";
-    if (!catalogLoaded) return catalogPhase === "starting" ? "Models are loading…" : "Model list unavailable.";
+    if (!catalogLoaded)
+      return catalogPhase === "starting"
+        ? "Models are loading…"
+        : "Model list unavailable.";
     const model = catalog.find((model) => model.id === record.session.model);
-    if (!model) return catalogProviders[record.session.provider_id] === "starting"
-      ? "Models for the selected provider are loading…"
-      : "Selected model is unavailable. Choose another model.";
+    if (!model)
+      return catalogProviders[record.session.provider_id] === "starting"
+        ? "Models for the selected provider are loading…"
+        : "Selected model is unavailable. Choose another model.";
     if (
       record.session.reasoning_effort &&
       !model.reasoning_efforts.includes(record.session.reasoning_effort)
@@ -876,8 +977,11 @@
 
   function selectionLoading(record) {
     if (!catalogLoaded) return catalogPhase === "starting";
-    return !!record?.session && !catalog.some((model) => model.id === record.session.model) &&
-      catalogProviders[record.session.provider_id] === "starting";
+    return (
+      !!record?.session &&
+      !catalog.some((model) => model.id === record.session.model) &&
+      catalogProviders[record.session.provider_id] === "starting"
+    );
   }
 
   function remove() {
@@ -899,7 +1003,7 @@
         form.append(
           element(
             "p",
-            "This deletes the conversation from FCC and Codex history. Your project files stay in place.",
+            "This deletes the conversation from Oh My Molik and Codex history. Your project files stay in place.",
           ),
         );
       },
@@ -917,6 +1021,255 @@
     parent.append(node);
     return node;
   }
+  function workspacePanel(id) {
+    const panel = element("details", undefined, "code-workspace");
+    panel.id = "codeWorkspace";
+    panel.append(element("summary", "[ Workspace / files + editor ]"));
+    const navigation = element("form", undefined, "code-workspace-nav");
+    const pathInput = element("input");
+    pathInput.type = "text";
+    pathInput.autocomplete = "off";
+    pathInput.placeholder = "Workspace root";
+    pathInput.setAttribute("aria-label", "Workspace directory");
+    const list = element("ul", undefined, "code-workspace-list");
+    list.setAttribute("aria-label", "Workspace files");
+    const status = element(
+      "p",
+      "Open this panel to browse server files.",
+      "code-notice",
+    );
+    status.setAttribute("role", "status");
+    const editor = element("section", undefined, "code-workspace-editor");
+    editor.hidden = true;
+    editor.setAttribute("aria-label", "Workspace text editor");
+    const filename = element("code");
+    const area = element("textarea");
+    area.setAttribute("aria-label", "File contents");
+    area.spellcheck = false;
+    area.autocapitalize = "off";
+    const saveStatus = element("p", "", "code-notice");
+    saveStatus.setAttribute("role", "status");
+    const original = element("pre", "", "code-workspace-original");
+    const comparison = element("details");
+    comparison.append(
+      element("summary", "Server version loaded (compare with your draft)"),
+      original,
+    );
+    let directory = "",
+      nextOffset = null,
+      loaded = false,
+      token = 0,
+      fileToken = 0;
+    let file = null,
+      saving = false;
+    const active = () => selected === id && panel.isConnected;
+    const draftKey = (path) => `fcc.code.editor.${id}.${path}`;
+    function persistEditor() {
+      if (!file) return;
+      try {
+        if (area.value === file.content.replace(/\r\n/g, "\n"))
+          sessionStorage.removeItem(draftKey(file.path));
+        else
+          sessionStorage.setItem(
+            draftKey(file.path),
+            JSON.stringify({ content: area.value, revision: file.revision }),
+          );
+        saveStatus.textContent =
+          area.value === file.content.replace(/\r\n/g, "\n")
+            ? "No unsaved changes."
+            : "Unsaved changes. Draft kept in this browser tab; not saved on the server.";
+      } catch {
+        saveStatus.textContent =
+          "Browser draft storage is unavailable. Copy unsaved text before leaving this session.";
+      }
+    }
+    async function openFile(path, discard = false) {
+      if (saving) return;
+      if (
+        discard &&
+        !window.confirm(
+          "Discard this file's browser draft and reload the server version?",
+        )
+      )
+        return;
+      const request = ++fileToken;
+      status.textContent = `Opening ${path}…`;
+      try {
+        const result = await api(
+          `${base}/sessions/${encodeURIComponent(id)}/workspace/file?${new URLSearchParams({ path })}`,
+        );
+        if (!active() || request !== fileToken) return;
+        let draft = null;
+        try {
+          if (discard) sessionStorage.removeItem(draftKey(path));
+          else
+            draft = JSON.parse(
+              sessionStorage.getItem(draftKey(path)) || "null",
+            );
+        } catch {
+          /* Draft storage is optional; server reads remain available. */
+        }
+        file = result;
+        filename.textContent = result.path;
+        original.textContent = result.content;
+        area.value =
+          typeof draft?.content === "string" ? draft.content : result.content;
+        if (draft?.revision) file = { ...result, revision: draft.revision };
+        editor.hidden = false;
+        saveStatus.textContent = draft
+          ? draft.revision === result.revision
+            ? "Restored an unsaved browser draft. Save to apply it on the server."
+            : "The server changed since this draft. Compare below; saving will be rejected until you reload or reconcile."
+          : "UTF-8 text, maximum 512 KiB. Other sessions sharing this folder can also change files.";
+        status.textContent = `Opened ${path}`;
+        area.focus();
+      } catch (error) {
+        if (active() && request === fileToken)
+          status.textContent = error.message;
+      }
+    }
+    const saveFile = button(
+      "Save file",
+      async () => {
+        if (!file || saving) return;
+        const record = records.get(id);
+        if (!ready(record) || busy(record) || pending(record)) {
+          saveStatus.textContent =
+            "Wait for this session to finish, or Stop it, before saving files.";
+          return;
+        }
+        const content =
+          file.content.includes("\r\n") &&
+          !file.content.replace(/\r\n/g, "").includes("\n")
+            ? area.value.replace(/\n/g, "\r\n")
+            : area.value;
+        if (new TextEncoder().encode(content).length > 512 * 1024) {
+          saveStatus.textContent = "Text editor limit is 512 KiB per file.";
+          return;
+        }
+        saving = true;
+        saveFile.disabled = true;
+        reloadFile.disabled = true;
+        area.disabled = true;
+        saveStatus.textContent = "Saving file…";
+        try {
+          const result = await api(
+            `${base}/sessions/${encodeURIComponent(id)}/workspace/file`,
+            {
+              method: "PUT",
+              body: JSON.stringify({
+                path: file.path,
+                content,
+                expected_revision: file.revision,
+              }),
+            },
+          );
+          if (!active()) return;
+          file = result;
+          original.textContent = result.content;
+          try {
+            sessionStorage.removeItem(draftKey(file.path));
+          } catch {
+            /* Server save succeeded. */
+          }
+          saveStatus.textContent = "Saved on the server.";
+        } catch (error) {
+          if (active())
+            saveStatus.textContent = `${error.message} Your editor text has been kept.`;
+        } finally {
+          saving = false;
+          saveFile.disabled = false;
+          reloadFile.disabled = false;
+          area.disabled = false;
+        }
+      },
+      "primary-button",
+    );
+    const reloadFile = button("Reload / discard draft", () => {
+      if (file) void openFile(file.path, true);
+    });
+    const reference = button("Add file to prompt", () => {
+      if (!file) return;
+      const composer = root.querySelector("#codeComposer");
+      if (!composer) return;
+      const previous = saved(id).draft || "";
+      composer.value = `${previous}${previous ? "\n" : ""}File: ${file.path}`;
+      composer.dispatchEvent(new Event("input", { bubbles: true }));
+      composer.focus();
+    });
+    area.addEventListener("input", persistEditor);
+    const editorActions = element("div", undefined, "code-workspace-actions");
+    editorActions.append(saveFile, reloadFile, reference);
+    editor.append(filename, area, editorActions, saveStatus, comparison);
+    async function browse(path, offset = 0) {
+      const request = ++token;
+      status.textContent = "Loading workspace…";
+      more.disabled = true;
+      try {
+        const result = await api(
+          `${base}/sessions/${encodeURIComponent(id)}/workspace?${new URLSearchParams({ path, offset: String(offset) })}`,
+        );
+        if (!active() || request !== token) return;
+        if (offset === 0) list.replaceChildren();
+        directory = result.path;
+        pathInput.value = directory;
+        nextOffset = result.next_offset;
+        for (const entry of result.entries) {
+          const row = element("li");
+          const prefix =
+            entry.kind === "directory"
+              ? "[DIR] "
+              : entry.kind === "file"
+                ? "[FILE] "
+                : "[LOCKED] ";
+          const action = button(
+            prefix + entry.name,
+            () => {
+              if (entry.kind === "directory") void browse(entry.path);
+              else void openFile(entry.path);
+            },
+            "secondary-button code-workspace-entry",
+          );
+          action.disabled = !["directory", "file"].includes(entry.kind);
+          row.append(action);
+          list.append(row);
+        }
+        loaded = true;
+        more.hidden = nextOffset == null;
+        status.textContent = list.children.length
+          ? `${list.children.length} entries shown. Symlinks are not followed; .git is hidden.`
+          : "No visible entries in this directory.";
+      } catch (error) {
+        if (active() && request === token) status.textContent = error.message;
+      } finally {
+        if (active() && request === token) more.disabled = false;
+      }
+    }
+    const up = button("↑ Parent", () => {
+      void browse(directory.split("/").slice(0, -1).join("/"));
+    });
+    const refresh = button("Refresh directory", () => {
+      void browse(directory);
+    });
+    const go = button("Open directory", () => {
+      void browse(pathInput.value);
+    });
+    navigation.addEventListener("submit", (event) => {
+      event.preventDefault();
+      void browse(pathInput.value);
+    });
+    navigation.append(up, pathInput, go, refresh);
+    const more = button("Load more files", () => {
+      if (nextOffset != null) void browse(directory, nextOffset);
+    });
+    more.hidden = true;
+    panel.addEventListener("toggle", () => {
+      if (panel.open && !loaded) void browse("");
+    });
+    panel.append(navigation, status, list, more, editor);
+    return panel;
+  }
+
   function shell() {
     clearActivity();
     dismissDialog();
@@ -1044,7 +1397,13 @@
       deletionMessage.hidden = true;
       deletion.setAttribute("aria-describedby", deletionMessage.id);
       const deletionGroup = element("div");
-      deletionGroup.append(deletion, deletionMessage);
+      const freshSession = button("New session · same folder", () => {
+        const cwd = records.get(id)?.session?.cwd;
+        if (cwd) newSession(cwd);
+      });
+      freshSession.title =
+        "New conversation, same files. This does not create an isolated workspace.";
+      deletionGroup.append(freshSession, deletion, deletionMessage);
       const header = UI.header(
         "← Code sessions",
         () => navigate(null),
@@ -1087,11 +1446,15 @@
       activity.id = "codeActivity";
       activity.setAttribute("role", "status");
       activity.hidden = true;
-      transcript.append(older, element("div", undefined, "code-items"), activity);
+      transcript.append(
+        older,
+        element("div", undefined, "code-items"),
+        activity,
+      );
       const composer = UI.composer(
         "code",
         saved(id).draft || "",
-        "Ask Codex to work on this folder…",
+        "Ask the agent to work on this folder…",
         (value) => {
           save(id, { ...saved(id), draft: value });
           renderControls();
@@ -1101,19 +1464,66 @@
           void stop();
         },
       );
+      const fileInput = element("input");
+      fileInput.type = "file";
+      fileInput.multiple = true;
+      fileInput.hidden = true;
+      const uploadStatus = element("span", "", "code-upload-status");
+      uploadStatus.setAttribute("role", "status");
+      const uploadButton = button("＋ Add files", () => fileInput.click());
+      uploadButton.title =
+        "Copy files to this server workspace (8 MiB each). Files persist independently of the conversation.";
+      fileInput.addEventListener("change", async () => {
+        const files = Array.from(fileInput.files || []);
+        uploadButton.disabled = true;
+        try {
+          for (const file of files) {
+            if (file.size > 8 * 1024 * 1024)
+              throw new Error(`${file.name}: maximum file size is 8 MiB.`);
+            uploadStatus.textContent = `Uploading ${file.name}…`;
+            const response = await fetch(
+              `${base}/sessions/${encodeURIComponent(id)}/files?name=${encodeURIComponent(file.name)}`,
+              {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/octet-stream" },
+                body: file,
+              },
+            );
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.detail || "Upload failed");
+            const input = composer.querySelector("textarea");
+            const previous = saved(id).draft || "";
+            input.value = `${previous}${previous ? "\n" : ""}File: ${result.path}`;
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+            uploadStatus.textContent = `Added ${file.name} to workspace.`;
+          }
+        } catch (error) {
+          uploadStatus.textContent = error.message;
+        } finally {
+          uploadButton.disabled = false;
+          fileInput.value = "";
+        }
+      });
+      composer
+        .querySelector(".session-composer-actions")
+        .prepend(uploadButton, fileInput, uploadStatus);
       const contextUsage = element("span", "", "code-context-usage");
       contextUsage.id = "codeContextUsage";
       contextUsage.setAttribute("role", "status");
       contextUsage.hidden = true;
       composer.querySelector(".session-composer-actions").prepend(contextUsage);
-      root.append(UI.shell(header, message, transcript, composer));
+      const frame = UI.shell(header, message, transcript, composer);
+      frame.classList.add("code-workbench");
+      root.append(frame);
+      transcript.before(workspacePanel(id));
       UI.resizeComposer(composer.querySelector("textarea"));
     } else {
       const create = button("New code session", newSession, "primary-button");
       create.id = "codeNew";
       const header = UI.libraryHeader(
         "Code sessions",
-        "Work with Codex in a project folder.",
+        "Run coding conversations on the Oh My Molik host. Select supported harnesses; FCC supplies model routing.",
         create,
       );
       const search = UI.search("Search titles and folders", query, (value) => {
@@ -1143,7 +1553,9 @@
       const library = element("div", undefined, "session-list");
       library.id = "codeLibrary";
       const wrapper = element("div", undefined, "session-library");
-      wrapper.append(header, search, message, library, more);
+      const explorer = element("details", undefined, "code-harness-catalog");
+      explorer.id = "codeHarnessCatalog";
+      wrapper.append(header, explorer, search, message, library, more);
       root.append(wrapper);
     }
     rendered = selected || "library";
@@ -1151,15 +1563,25 @@
 
   function render(outputChanged = false) {
     if (!root) return;
+    catalog =
+      engineCatalogs[records.get(selected)?.session?.harness || "codex"] ||
+      defaultCatalog;
     if (rendered !== (selected || "library")) shell();
     const message = root.querySelector("#codeNotice");
     message.textContent =
       notice ||
       availabilityNotice ||
       syncNotice ||
-      (!connected ? "Connecting…" : !synchronized ? "Synchronizing…" : "");
+      (!connected
+        ? "Connecting…"
+        : !synchronized
+          ? "Synchronizing…"
+          : records.get(selected)?.session?.harness === "hermes"
+            ? "Experimental Hermes ACP: native deletion/reconciliation are unavailable. Config mode only; review tool permissions. This is not an isolated workspace."
+            : "");
     message.hidden = !message.textContent;
     if (!selected) {
+      renderHarnessCatalog();
       const library = root.querySelector("#codeLibrary");
       for (const child of [...library.children])
         if (!child.dataset.id || !visibleIds.includes(child.dataset.id))
@@ -1198,7 +1620,8 @@
             "session-empty",
           ),
         );
-      root.querySelector("#codeNew").disabled = !synchronized;
+      root.querySelector("#codeNew").disabled =
+        !synchronized || !harnesses.length;
       const more = root.querySelector("#codeMore");
       more.hidden = !nextCursor;
       more.disabled = !synchronized || libraryLoading;
@@ -1296,17 +1719,19 @@
         : record?.session?.status === "deleting"
           ? "Deleting…"
           : "Delete";
+    deletion.title =
+      record?.session?.harness === "hermes"
+        ? "Hermes native history deletion is not supported by ACP. This action is disabled; no deletion is claimed."
+        : "Delete conversation and native history";
     deletion.disabled =
+      record?.session?.harness === "hermes" ||
       !synchronized ||
       !record?.loaded ||
       record.session?.status === "deleting" ||
       isBusy ||
       pending(record);
     const sessionDisabled =
-      !ready(record) ||
-      isBusy ||
-      pending(record) ||
-      settingsPending;
+      !ready(record) || isBusy || pending(record) || settingsPending;
     const disabled = sessionDisabled || !catalogLoaded || !catalog.length;
     const provider =
       providerDraft?.provider || record?.session?.provider_id || "";
@@ -1332,7 +1757,8 @@
     );
     harnessControl.select.disabled = true;
     modeControl.select.value = record?.session?.mode || "config";
-    modeControl.select.disabled = sessionDisabled;
+    modeControl.select.disabled =
+      sessionDisabled || record?.session?.harness === "hermes";
     const model = catalog.find((model) => model.id === record?.session?.model),
       effort =
         record?.session?.reasoning_effort ||
@@ -1344,7 +1770,8 @@
     reasoningControl.update(options, effort);
     for (const option of reasoningControl.select.options)
       option.disabled = !model?.reasoning_efforts.includes(option.value);
-    reasoningControl.select.disabled = disabled || !model;
+    reasoningControl.select.disabled =
+      disabled || !model || record?.session?.harness === "hermes";
     const selectionMessage = root.querySelector("#codeSelectionError"),
       deletionMessage = root.querySelector("#codeDeletionError");
     selectionMessage.textContent = selectionError(record);
@@ -1373,7 +1800,11 @@
     if (!node) {
       node = UI.message(
         item.kind === "user" ? "user" : "assistant",
-        item.kind === "user" ? "You" : "Codex",
+        item.kind === "user"
+          ? "You"
+          : records.get(selected)?.session?.harness === "hermes"
+            ? "Hermes"
+            : "Codex",
       );
       node.classList.add("code-item");
       node.dataset.id = item.id;
@@ -1709,7 +2140,12 @@
   });
   window.CodeSessions = {
     setProviderNames(providers) {
-      providerNames = new Map(providers.map((provider) => [provider.provider_id, provider.display_name]));
+      providerNames = new Map(
+        providers.map((provider) => [
+          provider.provider_id,
+          provider.display_name,
+        ]),
+      );
     },
     initialize(client) {
       api = client;

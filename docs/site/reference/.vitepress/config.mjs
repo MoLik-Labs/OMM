@@ -5,8 +5,8 @@ import { siteBase, siteOrigin } from '../../site-base.mjs';
 const parentBase = siteBase();
 
 export default defineConfig({
-  title: 'FCC API',
-  description: 'FCC gateway API reference',
+  title: 'Oh My Molik API',
+  description: 'Oh My Molik API reference — FCC integration layer',
   base: `${parentBase}reference/`,
   sitemap: { hostname: new URL(`${parentBase}reference/`, siteOrigin()).href },
   transformHead({ pageData }) {
@@ -46,6 +46,6 @@ export default defineConfig({
       } } } },
     },
     socialLinks: [{ icon: 'github', link: 'https://github.com/MoLik-Labs/OMM' }],
-    footer: { message: 'FCC gateway · Static API reference' },
+    footer: { message: 'Oh My Molik · FCC integration API' },
   },
 });

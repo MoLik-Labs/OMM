@@ -103,11 +103,11 @@ def install() -> Path:
         with (contents / "Info.plist").open("wb") as stream:
             plistlib.dump(
                 {
-                    "CFBundleDisplayName": "Free Claude Code",
+                    "CFBundleDisplayName": "Oh My Molik",
                     "CFBundleExecutable": "fcc-desktop",
                     "CFBundleIdentifier": BUNDLE_ID,
                     "CFBundleIconFile": "AppIcon",
-                    "CFBundleName": "Free Claude Code",
+                    "CFBundleName": "Oh My Molik",
                     "CFBundlePackageType": "APPL",
                     "LSMultipleInstancesProhibited": True,
                     "LSUIElement": True,

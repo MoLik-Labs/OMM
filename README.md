@@ -26,9 +26,43 @@
   <em>Independent open-source project. Not affiliated with or endorsed by Anthropic. Claude and Claude Code are trademarks of Anthropic.</em>
 </p>
 
-Oh My Molik (OMM) is an open-source gateway that connects coding agents,
-editors and API clients to cloud or local model providers. Configure routing in
-the Admin UI, then use a supported launcher or one of the compatible APIs.
+Oh My Molik (OMM) is an open-source coding-harness project with the FCC model
+routing and compatibility layer integrated inside. Its web control plane manages
+providers and persistent Code sessions; compatible CLI launchers connect other
+coding harnesses to the same provider routing.
+
+**What runs today:** the supported Python runtime provides the web control plane,
+FCC-compatible APIs and Codex-backed browser Code sessions. Claude Code, OpenCode,
+Aider and other launchers are CLI integrations, not interchangeable browser
+session adapters yet. The standalone Rust harness remains experimental.
+On Render, coding processes and project folders live on the server; a browser
+cannot directly execute a harness or edit folders on your own computer.
+See the [harness-platform roadmap](docs/ohmymolik/harness-platform-plan.vi.md).
+
+### Hermes engine integration (experimental, opt-in)
+
+[Hermes Agent by Nous Research](https://github.com/NousResearch/hermes-agent)
+(MIT) is credited as the upstream execution engine; OMM is not its author.
+The existing `fcc-hermes` launcher routes models through FCC. A new ACP client
+provides initialize/new/load/prompt/cancel and ordered session notifications,
+with unsupported permission requests cancelled by default. An opt-in browser
+adapter now connects Code sessions to Hermes through managed FCC model routing,
+streams text/tool updates, presents native permission choices and supports Stop.
+Enable it on the execution host with `OMM_EXPERIMENTAL_HERMES=1` before starting
+`fcc-server`; Hermes must be installed separately. This path still needs live
+validation against a pinned Hermes release; deterministic subprocess tests are
+not proof of live compatibility. Config mode only; reasoning overrides and
+native history deletion/reconciliation are not supported. It is not a sandbox.
+See the [operator checklist](docs/ohmymolik/hermes-web-operations.vi.md) before use.
+
+Code sessions also include a lazy workspace explorer and a UTF-8 text editor
+(up to 512 KiB/file), with revision-checked saves, per-tab draft recovery and
+file-to-prompt references. `.git`, symlinks and special files are not opened.
+Saving is blocked while that session is active; other sessions sharing its
+folder are not isolated. This is not yet a terminal/web IDE or remote runner.
+See the [long-term Hermes integration plan (Vietnamese)](docs/ohmymolik/hermes-integration-plan.vi.md)
+for engine routing, web workspace/terminal, remote runners, memory/skills,
+security gates, performance measurement and release criteria.
 
 This repository grew out of [MoLik-Labs/FCC](https://github.com/MoLik-Labs/FCC),
 a fork of [Alishahryar1/free-claude-code](https://github.com/Alishahryar1/free-claude-code);

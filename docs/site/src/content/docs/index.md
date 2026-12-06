@@ -1,16 +1,16 @@
 ---
-title: FCC field guide
-description: Install, configure and operate the FCC gateway.
+title: Oh My Molik field guide
+description: Operate Oh My Molik, coding sessions and the integrated FCC layer.
 ---
 
 [Hướng dẫn tiếng Việt](vi/) · [Markdown for agents](guide.md) · [API reference](reference/) · [Previous guide](legacy.html)
 
 <a id="overview"></a>
 
-FCC connects coding tools and API clients to your chosen cloud or local model providers. Python is the supported runtime; the Go port and Oh My Molik are experimental.
+Oh My Molik integrates the FCC routing layer with a web control plane for coding sessions and model providers. The Python runtime is supported; browser sessions currently use Codex. Other harness launchers are CLI integrations, not browser adapters. The standalone Rust harness and Go port remain experimental. Remote browser project paths belong to the server, not your device.
 
 <nav class="start-grid" aria-label="Start here">
-  <a href="#quickstart"><strong>Install FCC</strong><span>Get the fork running.</span></a>
+  <a href="#quickstart"><strong>Install Oh My Molik</strong><span>Start the control plane and FCC layer.</span></a>
   <a href="#clients"><strong>Connect a client</strong><span>Use your tools and agents.</span></a>
   <a href="#security"><strong>Operate securely</strong><span>Understand remote access.</span></a>
   <a href="#troubleshooting"><strong>Troubleshoot</strong><span>Resolve common issues.</span></a>
