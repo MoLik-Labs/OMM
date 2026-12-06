@@ -1021,6 +1021,255 @@
     parent.append(node);
     return node;
   }
+  function workspacePanel(id) {
+    const panel = element("details", undefined, "code-workspace");
+    panel.id = "codeWorkspace";
+    panel.append(element("summary", "[ Workspace / files + editor ]"));
+    const navigation = element("form", undefined, "code-workspace-nav");
+    const pathInput = element("input");
+    pathInput.type = "text";
+    pathInput.autocomplete = "off";
+    pathInput.placeholder = "Workspace root";
+    pathInput.setAttribute("aria-label", "Workspace directory");
+    const list = element("ul", undefined, "code-workspace-list");
+    list.setAttribute("aria-label", "Workspace files");
+    const status = element(
+      "p",
+      "Open this panel to browse server files.",
+      "code-notice",
+    );
+    status.setAttribute("role", "status");
+    const editor = element("section", undefined, "code-workspace-editor");
+    editor.hidden = true;
+    editor.setAttribute("aria-label", "Workspace text editor");
+    const filename = element("code");
+    const area = element("textarea");
+    area.setAttribute("aria-label", "File contents");
+    area.spellcheck = false;
+    area.autocapitalize = "off";
+    const saveStatus = element("p", "", "code-notice");
+    saveStatus.setAttribute("role", "status");
+    const original = element("pre", "", "code-workspace-original");
+    const comparison = element("details");
+    comparison.append(
+      element("summary", "Server version loaded (compare with your draft)"),
+      original,
+    );
+    let directory = "",
+      nextOffset = null,
+      loaded = false,
+      token = 0,
+      fileToken = 0;
+    let file = null,
+      saving = false;
+    const active = () => selected === id && panel.isConnected;
+    const draftKey = (path) => `fcc.code.editor.${id}.${path}`;
+    function persistEditor() {
+      if (!file) return;
+      try {
+        if (area.value === file.content.replace(/\r\n/g, "\n"))
+          sessionStorage.removeItem(draftKey(file.path));
+        else
+          sessionStorage.setItem(
+            draftKey(file.path),
+            JSON.stringify({ content: area.value, revision: file.revision }),
+          );
+        saveStatus.textContent =
+          area.value === file.content.replace(/\r\n/g, "\n")
+            ? "No unsaved changes."
+            : "Unsaved changes. Draft kept in this browser tab; not saved on the server.";
+      } catch {
+        saveStatus.textContent =
+          "Browser draft storage is unavailable. Copy unsaved text before leaving this session.";
+      }
+    }
+    async function openFile(path, discard = false) {
+      if (saving) return;
+      if (
+        discard &&
+        !window.confirm(
+          "Discard this file's browser draft and reload the server version?",
+        )
+      )
+        return;
+      const request = ++fileToken;
+      status.textContent = `Opening ${path}…`;
+      try {
+        const result = await api(
+          `${base}/sessions/${encodeURIComponent(id)}/workspace/file?${new URLSearchParams({ path })}`,
+        );
+        if (!active() || request !== fileToken) return;
+        let draft = null;
+        try {
+          if (discard) sessionStorage.removeItem(draftKey(path));
+          else
+            draft = JSON.parse(
+              sessionStorage.getItem(draftKey(path)) || "null",
+            );
+        } catch {
+          /* Draft storage is optional; server reads remain available. */
+        }
+        file = result;
+        filename.textContent = result.path;
+        original.textContent = result.content;
+        area.value =
+          typeof draft?.content === "string" ? draft.content : result.content;
+        if (draft?.revision) file = { ...result, revision: draft.revision };
+        editor.hidden = false;
+        saveStatus.textContent = draft
+          ? draft.revision === result.revision
+            ? "Restored an unsaved browser draft. Save to apply it on the server."
+            : "The server changed since this draft. Compare below; saving will be rejected until you reload or reconcile."
+          : "UTF-8 text, maximum 512 KiB. Other sessions sharing this folder can also change files.";
+        status.textContent = `Opened ${path}`;
+        area.focus();
+      } catch (error) {
+        if (active() && request === fileToken)
+          status.textContent = error.message;
+      }
+    }
+    const saveFile = button(
+      "Save file",
+      async () => {
+        if (!file || saving) return;
+        const record = records.get(id);
+        if (!ready(record) || busy(record) || pending(record)) {
+          saveStatus.textContent =
+            "Wait for this session to finish, or Stop it, before saving files.";
+          return;
+        }
+        const content =
+          file.content.includes("\r\n") &&
+          !file.content.replace(/\r\n/g, "").includes("\n")
+            ? area.value.replace(/\n/g, "\r\n")
+            : area.value;
+        if (new TextEncoder().encode(content).length > 512 * 1024) {
+          saveStatus.textContent = "Text editor limit is 512 KiB per file.";
+          return;
+        }
+        saving = true;
+        saveFile.disabled = true;
+        reloadFile.disabled = true;
+        area.disabled = true;
+        saveStatus.textContent = "Saving file…";
+        try {
+          const result = await api(
+            `${base}/sessions/${encodeURIComponent(id)}/workspace/file`,
+            {
+              method: "PUT",
+              body: JSON.stringify({
+                path: file.path,
+                content,
+                expected_revision: file.revision,
+              }),
+            },
+          );
+          if (!active()) return;
+          file = result;
+          original.textContent = result.content;
+          try {
+            sessionStorage.removeItem(draftKey(file.path));
+          } catch {
+            /* Server save succeeded. */
+          }
+          saveStatus.textContent = "Saved on the server.";
+        } catch (error) {
+          if (active())
+            saveStatus.textContent = `${error.message} Your editor text has been kept.`;
+        } finally {
+          saving = false;
+          saveFile.disabled = false;
+          reloadFile.disabled = false;
+          area.disabled = false;
+        }
+      },
+      "primary-button",
+    );
+    const reloadFile = button("Reload / discard draft", () => {
+      if (file) void openFile(file.path, true);
+    });
+    const reference = button("Add file to prompt", () => {
+      if (!file) return;
+      const composer = root.querySelector("#codeComposer");
+      if (!composer) return;
+      const previous = saved(id).draft || "";
+      composer.value = `${previous}${previous ? "\n" : ""}File: ${file.path}`;
+      composer.dispatchEvent(new Event("input", { bubbles: true }));
+      composer.focus();
+    });
+    area.addEventListener("input", persistEditor);
+    const editorActions = element("div", undefined, "code-workspace-actions");
+    editorActions.append(saveFile, reloadFile, reference);
+    editor.append(filename, area, editorActions, saveStatus, comparison);
+    async function browse(path, offset = 0) {
+      const request = ++token;
+      status.textContent = "Loading workspace…";
+      more.disabled = true;
+      try {
+        const result = await api(
+          `${base}/sessions/${encodeURIComponent(id)}/workspace?${new URLSearchParams({ path, offset: String(offset) })}`,
+        );
+        if (!active() || request !== token) return;
+        if (offset === 0) list.replaceChildren();
+        directory = result.path;
+        pathInput.value = directory;
+        nextOffset = result.next_offset;
+        for (const entry of result.entries) {
+          const row = element("li");
+          const prefix =
+            entry.kind === "directory"
+              ? "[DIR] "
+              : entry.kind === "file"
+                ? "[FILE] "
+                : "[LOCKED] ";
+          const action = button(
+            prefix + entry.name,
+            () => {
+              if (entry.kind === "directory") void browse(entry.path);
+              else void openFile(entry.path);
+            },
+            "secondary-button code-workspace-entry",
+          );
+          action.disabled = !["directory", "file"].includes(entry.kind);
+          row.append(action);
+          list.append(row);
+        }
+        loaded = true;
+        more.hidden = nextOffset == null;
+        status.textContent = list.children.length
+          ? `${list.children.length} entries shown. Symlinks are not followed; .git is hidden.`
+          : "No visible entries in this directory.";
+      } catch (error) {
+        if (active() && request === token) status.textContent = error.message;
+      } finally {
+        if (active() && request === token) more.disabled = false;
+      }
+    }
+    const up = button("↑ Parent", () => {
+      void browse(directory.split("/").slice(0, -1).join("/"));
+    });
+    const refresh = button("Refresh directory", () => {
+      void browse(directory);
+    });
+    const go = button("Open directory", () => {
+      void browse(pathInput.value);
+    });
+    navigation.addEventListener("submit", (event) => {
+      event.preventDefault();
+      void browse(pathInput.value);
+    });
+    navigation.append(up, pathInput, go, refresh);
+    const more = button("Load more files", () => {
+      if (nextOffset != null) void browse(directory, nextOffset);
+    });
+    more.hidden = true;
+    panel.addEventListener("toggle", () => {
+      if (panel.open && !loaded) void browse("");
+    });
+    panel.append(navigation, status, list, more, editor);
+    return panel;
+  }
+
   function shell() {
     clearActivity();
     dismissDialog();
@@ -1264,7 +1513,10 @@
       contextUsage.setAttribute("role", "status");
       contextUsage.hidden = true;
       composer.querySelector(".session-composer-actions").prepend(contextUsage);
-      root.append(UI.shell(header, message, transcript, composer));
+      const frame = UI.shell(header, message, transcript, composer);
+      frame.classList.add("code-workbench");
+      root.append(frame);
+      transcript.before(workspacePanel(id));
       UI.resizeComposer(composer.querySelector("textarea"));
     } else {
       const create = button("New code session", newSession, "primary-button");

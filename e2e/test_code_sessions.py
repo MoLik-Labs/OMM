@@ -2363,3 +2363,30 @@ def test_browser_files_are_saved_in_workspace_and_added_to_draft(
     assert beta[0].read_bytes() == b"beta contents"
     page.reload()
     expect(composer).to_have_value(draft)
+
+
+def test_workspace_editor_saves_restores_draft_and_rejects_external_changes(
+    page: Page, admin_base_url: str, tmp_path: Path
+):
+    target = tmp_path / "hello.py"
+    target.write_bytes(b"print(1)\r\n")
+    create_session(page, admin_base_url, tmp_path)
+    workspace = page.locator("#codeWorkspace")
+    workspace.locator(":scope > summary").click()
+    workspace.get_by_role("button", name="[FILE] hello.py", exact=True).click()
+    editor = workspace.get_by_role("textbox", name="File contents", exact=True)
+    expect(editor).to_have_value("print(1)\n")
+    editor.fill("print(2)\n")
+    page.reload()
+    workspace.locator(":scope > summary").click()
+    workspace.get_by_role("button", name="[FILE] hello.py", exact=True).click()
+    expect(editor).to_have_value("print(2)\n")
+    workspace.get_by_role("button", name="Save file", exact=True).click()
+    expect(workspace.get_by_text("Saved on the server.", exact=True)).to_be_visible()
+    assert target.read_bytes() == b"print(2)\r\n"
+    target.write_text("external change", encoding="utf-8")
+    editor.fill("my unsaved work")
+    workspace.get_by_role("button", name="Save file", exact=True).click()
+    expect(workspace).to_contain_text("File changed on the server")
+    expect(editor).to_have_value("my unsaved work")
+    assert target.read_text() == "external change"

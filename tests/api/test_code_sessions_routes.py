@@ -425,3 +425,66 @@ async def test_workspace_upload_is_bounded(
         content=b"x" * (8 * 1024 * 1024 + 1),
     )
     assert response.status_code == 413
+
+
+@pytest.mark.asyncio
+async def test_workspace_browse_edit_and_conflict(
+    code_api: tuple[httpx.AsyncClient, CodeService, FakeHarness, Path, FastAPI],
+) -> None:
+    client, _, _, folder, _ = code_api
+    (folder / "hello.txt").write_text("before", encoding="utf-8")
+    session = await create_session(code_api)
+    base = f"/admin/api/code/sessions/{session['id']}/workspace"
+    listing = await client.get(base)
+    assert listing.status_code == 200
+    assert any(
+        entry["name"] == "hello.txt"
+        for entry in object_array(response_object(listing)["entries"])
+    )
+    opened = await client.get(f"{base}/file", params={"path": "hello.txt"})
+    assert opened.status_code == 200
+    original = response_object(opened)
+    payload = {
+        "path": "hello.txt",
+        "content": "after",
+        "expected_revision": original["revision"],
+    }
+    saved = await client.put(f"{base}/file", json=payload)
+    assert saved.status_code == 200
+    assert (folder / "hello.txt").read_text() == "after"
+    stale = await client.put(f"{base}/file", json=payload | {"content": "stale"})
+    assert stale.status_code == 409
+    escaped = await client.get(f"{base}/file", params={"path": "../hello.txt"})
+    assert escaped.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_workspace_save_is_blocked_while_session_runs(
+    code_api: tuple[httpx.AsyncClient, CodeService, FakeHarness, Path, FastAPI],
+) -> None:
+    client, code, harness, folder, _ = code_api
+    (folder / "busy.txt").write_text("before", encoding="utf-8")
+    session = await create_session(code_api)
+    base = f"/admin/api/code/sessions/{session['id']}"
+    opened = response_object(
+        await client.get(f"{base}/workspace/file", params={"path": "busy.txt"})
+    )
+    run = await code.send(
+        string_payload(session["id"]),
+        str(uuid.uuid4()),
+        int_payload(session["revision"]),
+        "Work",
+        expected_epoch=code.epoch,
+    )
+    await asyncio.wait_for(harness.wait_inputs(1), 5)
+    blocked = await client.put(
+        f"{base}/workspace/file",
+        json={
+            "path": "busy.txt",
+            "content": "must not write",
+            "expected_revision": opened["revision"],
+        },
+    )
+    assert blocked.status_code == 409
+    assert (folder / "busy.txt").read_text() == "before"
+    await code.stop(string_payload(session["id"]), run.id)

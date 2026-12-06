@@ -15,6 +15,7 @@ from oh_my_molik.application.session_events import (
     EventPublisher,
     EventSubscription,
 )
+from oh_my_molik.application.workspace_files import write_text_file
 from oh_my_molik.core.json_types import JsonObject, JsonValue
 
 from .models import (
@@ -420,6 +421,37 @@ class CodeService:
                 snapshot.active_prompt_ids,
                 active_reviews,
             )
+
+    async def save_workspace_file(
+        self, session_id: str, path: str, content: str, expected_revision: str
+    ) -> JsonObject:
+        return await self._command(
+            self._save_workspace_file(session_id, path, content, expected_revision)
+        )
+
+    async def _save_workspace_file(
+        self, session_id: str, path: str, content: str, expected_revision: str
+    ) -> JsonObject:
+        owner = await self._owner(session_id)
+        async with self._locked(owner):
+            self._editable(owner, owner.state.session.revision)
+            if owner.state.busy or owner.state.pending:
+                raise CodeConflictError(
+                    "Stop this session and finish its pending prompts before editing files."
+                )
+            saved = await asyncio.to_thread(
+                write_text_file,
+                owner.state.session.cwd,
+                path,
+                content,
+                expected_revision,
+            )
+            return {
+                "path": saved["path"],
+                "content": saved["content"],
+                "revision": saved["revision"],
+                "size": saved["size"],
+            }
 
     async def update_settings(
         self, session_id: str, revision: int, changes: JsonObject

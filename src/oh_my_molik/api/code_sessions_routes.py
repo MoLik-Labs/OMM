@@ -24,6 +24,11 @@ from oh_my_molik.application.code_sessions.models import CodeMode
 from oh_my_molik.application.errors import ApplicationUnavailableError
 from oh_my_molik.application.harness_catalog import harness_catalog
 from oh_my_molik.application.session_events import EventOverflowError
+from oh_my_molik.application.workspace_files import (
+    WorkspaceConflict,
+    list_directory,
+    read_text_file,
+)
 from oh_my_molik.application.workspace_uploads import MAX_UPLOAD_BYTES, store_upload
 from oh_my_molik.config.model_refs import split_provider_model_ref
 from oh_my_molik.core.json_types import JsonObject, JsonValue, load_json_value
@@ -48,6 +53,12 @@ class CreatePayload(CommandPayload):
 
 class FolderPickerPayload(CommandPayload):
     initial_path: str | None = Field(default=None, max_length=4096)
+
+
+class WorkspaceSavePayload(CommandPayload):
+    path: str = Field(min_length=1, max_length=4096)
+    content: str = Field(max_length=512 * 1024)
+    expected_revision: str = Field(pattern=r"^[a-f0-9]{64}$")
 
 
 class SettingsPayload(CommandPayload):
@@ -229,6 +240,77 @@ async def upload_workspace_file(
             status_code=409, detail="Workspace is not writable."
         ) from exc
     return {"path": path, "size": len(content)}
+
+
+@router.get("/admin/api/code/sessions/{session_id}/workspace")
+async def workspace_directory(
+    session_id: str,
+    path: str = Query(default="", max_length=4096),
+    offset: int = Query(default=0, ge=0, le=10_000),
+    services: ApiServices = Depends(get_services),
+) -> JsonObject:
+    snapshot = await _code(services).get_detail(session_id)
+    try:
+        page = await asyncio.to_thread(
+            list_directory, snapshot.session.cwd, path, offset
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except OSError as exc:
+        raise HTTPException(
+            status_code=404, detail="Workspace directory is unavailable."
+        ) from exc
+    return {
+        "path": page["path"],
+        "next_offset": page["next_offset"],
+        "entries": [
+            {"name": entry["name"], "path": entry["path"], "kind": entry["kind"]}
+            for entry in page["entries"]
+        ],
+    }
+
+
+@router.get("/admin/api/code/sessions/{session_id}/workspace/file")
+async def workspace_file(
+    session_id: str,
+    path: str = Query(min_length=1, max_length=4096),
+    services: ApiServices = Depends(get_services),
+) -> JsonObject:
+    snapshot = await _code(services).get_detail(session_id)
+    try:
+        result = await asyncio.to_thread(read_text_file, snapshot.session.cwd, path)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except OSError as exc:
+        raise HTTPException(
+            status_code=404, detail="Workspace file is unavailable."
+        ) from exc
+    return {
+        "path": result["path"],
+        "content": result["content"],
+        "revision": result["revision"],
+        "size": result["size"],
+    }
+
+
+@router.put("/admin/api/code/sessions/{session_id}/workspace/file")
+async def save_workspace_file(
+    session_id: str,
+    payload: WorkspaceSavePayload,
+    services: ApiServices = Depends(get_services),
+) -> JsonObject:
+    try:
+        return await _code(services).save_workspace_file(
+            session_id, payload.path, payload.content, payload.expected_revision
+        )
+    except WorkspaceConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except OSError as exc:
+        raise HTTPException(
+            status_code=409, detail="Workspace file could not be saved."
+        ) from exc
 
 
 @router.get("/admin/api/code/sessions/{session_id}/items")

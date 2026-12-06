@@ -134,3 +134,88 @@
 .code-harness-catalog button {
   margin-block: 8px;
 }
+
+/* The workspace remains an operating surface, not a simulated terminal. */
+.code-workspace {
+  border: 1px solid var(--border-color, #526267);
+  padding: 12px;
+  margin-block: 12px;
+  min-width: 0;
+}
+.code-workspace > summary {
+  cursor: pointer;
+  font-family: monospace;
+  font-weight: 600;
+}
+.code-workspace-nav,
+.code-workspace-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-block: 12px;
+}
+.code-workspace-nav input {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.code-workspace-list {
+  list-style: none;
+  padding: 0;
+  max-height: 20rem;
+  overflow: auto;
+}
+.code-workspace-entry {
+  display: block;
+  width: 100%;
+  text-align: start;
+  overflow-wrap: anywhere;
+  margin-block: 4px;
+  font-family: monospace;
+}
+.code-workspace-editor[hidden] {
+  display: none;
+}
+.code-workspace-editor code {
+  display: block;
+  overflow-wrap: anywhere;
+  margin-block: 12px;
+}
+.code-workspace-editor textarea {
+  display: block;
+  width: 100%;
+  min-height: 22rem;
+  box-sizing: border-box;
+  resize: vertical;
+  font: 13px/1.6 monospace;
+  tab-size: 4;
+  white-space: pre;
+  overflow: auto;
+}
+.code-workspace-original {
+  max-height: 18rem;
+  overflow: auto;
+  white-space: pre;
+}
+
+.session-shell.code-workbench {
+  grid-template-areas: "header" "notice" "workspace" "transcript" "composer";
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+}
+.code-workspace {
+  grid-area: workspace;
+  max-height: 42vh;
+  overflow: auto;
+  min-height: 0;
+}
+@media (min-width: 1100px) {
+  .session-shell.code-workbench:has(.code-workspace[open]) {
+    grid-template-areas: "header header" "notice notice" "workspace transcript" "workspace composer";
+    grid-template-columns: minmax(20rem, 0.8fr) minmax(0, 1.2fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    column-gap: 16px;
+  }
+  .code-workspace[open] {
+    max-height: none;
+  }
+}

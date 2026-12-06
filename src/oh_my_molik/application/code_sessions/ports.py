@@ -211,6 +211,10 @@ class CodeApplicationPort(Protocol):
 
     async def subscribe(self) -> tuple[EventSubscription, JsonObject]: ...
 
+    async def save_workspace_file(
+        self, session_id: str, path: str, content: str, expected_revision: str
+    ) -> JsonObject: ...
+
     async def update_settings(
         self, session_id: str, revision: int, changes: JsonObject
     ) -> CodeSession: ...
