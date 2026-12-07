@@ -40,12 +40,15 @@ public struct OMMOrigin: Equatable, Sendable {
         url = result
     }
 
-    func endpoint(_ path: String, cursor: String? = nil) throws -> URL {
+    func endpoint(_ path: String, cursor: String? = nil, before: String? = nil) throws -> URL {
         guard var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
             throw OMMError.invalidOrigin
         }
         parts.path = path
-        if let cursor { parts.queryItems = [URLQueryItem(name: "cursor", value: cursor)] }
+        var query: [URLQueryItem] = []
+        if let cursor { query.append(URLQueryItem(name: "cursor", value: cursor)) }
+        if let before { query.append(URLQueryItem(name: "before", value: before)) }
+        if !query.isEmpty { parts.queryItems = query }
         guard let result = parts.url else { throw OMMError.invalidOrigin }
         return result
     }

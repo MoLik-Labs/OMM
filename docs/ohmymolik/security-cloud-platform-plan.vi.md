@@ -234,7 +234,7 @@ container hoặc một đường dẫn đã resolve là sandbox đầy đủ.
 | R3 | WebDAV import/export, artifact integrity | round-trip/cancel/conflict/quota + verification |
 | R4 | Packaging clean-machine matrix | từng artifact supported có smoke/signature/provenance |
 | R5 | ASCII onboarding + keyless identity | accessibility/performance + session/auth review |
-| R6 | IPA thin client sau xác nhận | signing + real-device + lifecycle/security matrix |
+| R6 | iOS thin client → signed IPA | signing + real-device + lifecycle/security matrix |
 | R7 | Multi-user/scheduler/multi-agent | isolation/budget/recovery + independent review |
 
 Đây là dependency roadmap, không phải deadline calendar. Mỗi mốc nên tách PR nhỏ,
@@ -260,3 +260,13 @@ Credential hiện chỉ ở memory, disconnect khi inactive; chưa triển khai 
 vì scoped pairing/revoke của server chưa xong. Admin token vẫn là quyền rộng: UI
 read-only không phải RBAC. Chưa có IPA ký thật hay test thiết bị thực. Xem
 `ios/README.md` cho giới hạn và release gate, không gọi simulator build là IPA ready.
+
+
+### Kiểm chứng và bước tiếp theo của iOS
+
+- CI `47948906572` tại commit `e63a4bf0`: Swift core tests và unsigned
+  iOS Simulator build đều thành công. Không tương đương test thiết bị hay IPA ký.
+- Bổ sung đọc history qua `/items?before=…`, encode cursor bằng URLComponents,
+  loại ID trùng và chặn trên 500 items/view; không âm thầm cắt một page lịch sử.
+- Test cursor opaque được thêm vào Swift suite; thay đổi mới phải chờ CI riêng.
+  Không chạy được red/green tại sandbox vì thiếu Swift/Xcode.

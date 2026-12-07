@@ -87,13 +87,14 @@ public actor OMMClient {
         try await get("/admin/api/code/sessions", cursor: cursor)
     }
 
-    public func detail(id: UUID) async throws -> SessionDetail {
-        try await get("/admin/api/code/sessions/\(id.uuidString.lowercased())")
+    public func detail(id: UUID, before: String? = nil) async throws -> SessionDetail {
+        let path = "/admin/api/code/sessions/\(id.uuidString.lowercased())"
+        return try await get(before == nil ? path : path + "/items", before: before)
     }
 
-    private func get<T: Decodable & Sendable>(_ path: String, cursor: String? = nil) async throws -> T {
+    private func get<T: Decodable & Sendable>(_ path: String, cursor: String? = nil, before: String? = nil) async throws -> T {
         guard let credential = token else { throw OMMError.unauthorized }
-        var request = URLRequest(url: try origin.endpoint(path, cursor: cursor))
+        var request = URLRequest(url: try origin.endpoint(path, cursor: cursor, before: before))
         request.httpMethod = "GET"
         request.setValue("Bearer \(credential)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")

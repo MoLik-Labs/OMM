@@ -157,13 +157,27 @@ private struct ConnectionView: View {
 private struct TranscriptView: View {
     let client: OMMClient
     let session: CodeSession
-    @State private var detail: SessionDetail?
+    @State private var items: [TranscriptItem] = []
+    @State private var nextBefore: String?
+    @State private var hasLoaded = false
+    @State private var isLoading = false
+    private let maximumItems = 500
     @State private var error: String?
     var body: some View {
         List {
             Text("[ TRANSCRIPT / READ ONLY ]").font(.headline.monospaced()).foregroundStyle(.mint)
-            if let detail {
-                ForEach(detail.items) { item in
+            if hasLoaded {
+                if let error { Text(error).foregroundStyle(.orange) }
+                if nextBefore != nil {
+                    if items.count < maximumItems {
+                        Button("[ LOAD OLDER ]") { Task { await load(older: true) } }
+                            .disabled(isLoading)
+                    } else {
+                        Text("Mobile history limit reached. Open the web workbench for more.").font(.footnote)
+                    }
+                }
+                if isLoading { ProgressView("Loading older history…") }
+                ForEach(items) { item in
                     VStack(alignment: .leading, spacing: 8) {
                         Text(item.title.isEmpty ? item.kind : item.title).font(.caption.monospaced()).foregroundStyle(.mint)
                         Text(item.text).font(.body.monospaced()).textSelection(.enabled)
@@ -172,15 +186,39 @@ private struct TranscriptView: View {
                         }
                     }
                 }
-                if detail.nextBefore != nil { Text("Older history is available in the web workbench.").font(.footnote) }
             } else if let error { Text(error).foregroundStyle(.orange) }
             else { ProgressView("Loading transcript…") }
         }
         .navigationTitle(session.title)
-        .task {
-            do { detail = try await client.detail(id: session.id) }
-            catch is CancellationError { return }
-            catch { self.error = (error as? OMMError)?.errorDescription ?? "Request failed." }
-        }
+        .task { await load(older: false) }
+    }
+
+    @MainActor
+    private func load(older: Bool) async {
+        guard !isLoading else { return }
+        isLoading = true
+        error = nil
+        defer { isLoading = false }
+        do {
+            let page = try await client.detail(id: session.id, before: older ? nextBefore : nil)
+            try Task.checkCancellation()
+            guard page.session.id == session.id else { throw OMMError.invalidResponse }
+            var known = Set(older ? items.map(\.id) : [])
+            let incoming = page.items.filter { known.insert($0.id).inserted }
+            if older {
+                // Keep the existing context; never silently drop a partial older page.
+                guard items.count + incoming.count <= maximumItems else {
+                    error = "This page exceeds the mobile history limit. Continue in the web workbench."
+                    return
+                }
+                items = incoming + items
+            } else {
+                guard incoming.count <= maximumItems else { throw OMMError.oversizedResponse }
+                items = incoming
+            }
+            nextBefore = page.nextBefore
+            hasLoaded = true
+        } catch is CancellationError { return }
+        catch { self.error = (error as? OMMError)?.errorDescription ?? "Request failed." }
     }
 }

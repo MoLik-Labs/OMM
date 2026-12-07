@@ -12,8 +12,10 @@ The current server Admin-token guard must be enabled before connecting.
   key, UserDefaults persistence or shared cookie/credential cache.
 - Ephemeral URLSession, system TLS validation, redirects refused, timeouts,
   two connections/host and a 1 MiB response cap while reading the stream.
-- Read server status, paginated sessions and the latest transcript page using
+- Read server status, paginated sessions and older transcript pages using
   UUID session IDs. Display plain text, never remote HTML or a WebView.
+  History is capped at 500 unique items per opened transcript; an oversized older
+  page is refused without silently skipping history.
 - Disconnect on becoming inactive; discard the client/token references and reset
   navigation. Generation checks prevent stale responses from repopulating state.
 - OMM icon, monospace/ASCII headings, real request progress and Dynamic Type.
@@ -57,6 +59,13 @@ Do not request those secrets in chat. A simulator `.app` is not an installable
 IPA; wrapping it in a zip or renaming it is not a release process.
 
 Next: scoped device pairing + Keychain/device-only storage, native file import,
-explicit prompt/run controls with approval UI, reconnect cursor/history paging,
+explicit prompt/run controls with approval UI, reconnect cursors,
 real-device background/lifecycle and TLS redirect tests. WebDAV must reuse a
 reviewed server connector; do not copy cloud credentials into the iOS client.
+
+## Verification record
+
+Commit `e63a4bf0`: GitHub Actions run `47948906572` passed Swift core tests
+and the unsigned iOS Simulator app build. This does not verify device signing,
+real-server interaction or real-device lifecycle. Subsequent history paging
+changes require their own CI result; this sandbox cannot run Swift tests.

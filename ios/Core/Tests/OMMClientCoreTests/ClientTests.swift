@@ -79,3 +79,20 @@ private actor FixtureTransport: OMMTransport {
     #expect(detail.session.harness == "hermes")
     #expect(detail.nextBefore == nil)
 }
+
+@Test func olderTranscriptUsesItemsRouteAndEncodesOpaqueCursor() async throws {
+    let json = #"{"session":{"id":"d7e788c5-cf2c-4bdd-ad14-de97fdf42cde","title":"Test","harness":"codex","cwd":"/work","status":"ready"},"items":[],"next_before":"older-page"}"#
+    let transport = FixtureTransport(Data(json.utf8))
+    let client = try OMMClient(origin: OMMOrigin("https://omm.test"), token: fixtureToken, transport: transport)
+    let id = try #require(UUID(uuidString: "d7e788c5-cf2c-4bdd-ad14-de97fdf42cde"))
+    let cursor = "opaque+/=&?#value"
+    let page = try await client.detail(id: id, before: cursor)
+    #expect(page.nextBefore == "older-page")
+    let requests = await transport.requests
+    let url = try #require(requests.first?.url)
+    let parts = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false))
+    #expect(parts.path == "/admin/api/code/sessions/d7e788c5-cf2c-4bdd-ad14-de97fdf42cde/items")
+    #expect(parts.queryItems == [URLQueryItem(name: "before", value: cursor)])
+    #expect(parts.fragment == nil)
+    await client.disconnect()
+}
