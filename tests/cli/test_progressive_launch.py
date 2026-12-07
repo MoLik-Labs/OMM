@@ -593,3 +593,31 @@ def test_external_probe_is_cancelled_before_any_request(
     monkeypatch.setattr(commands, "open_local_request", request)
     assert not commands.open_admin_when_ready(Settings(), stop_event=stop)
     request.assert_not_called()
+
+
+def test_admin_status_probe_keeps_token_out_of_redirect_headers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from urllib.request import Request
+
+    settings = Settings()
+    token = "test-only-" + "a" * 40
+    monkeypatch.setenv("OMM_ADMIN_TOKEN", token)
+    response = MagicMock()
+    response.__enter__.return_value.read.return_value = json.dumps(
+        {
+            "instance_id": "a" * 32,
+            "status": "running",
+            "host": settings.host,
+            "port": settings.port,
+            "provider_status": [],
+            "cached_models": {},
+        }
+    ).encode()
+    probe = MagicMock(return_value=response)
+    monkeypatch.setattr(commands, "open_local_request", probe)
+    assert commands._external_fcc_status(settings, timeout=1) is not None
+    request: object = probe.call_args.args[0]
+    assert isinstance(request, Request)
+    assert request.get_header("Authorization") == f"Bearer {token}"
+    assert "Authorization" not in request.headers

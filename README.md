@@ -155,16 +155,27 @@ local. Three equivalent one-click paths:
 
 What you get: a Docker web service built from `Dockerfile` (pinned Python
 3.14.10, precompiled bytecode, non-root user), auto-deploys on every `main`
-change, health-checked at `/admin/api/status`, and reachable at
+change, health-checked at the minimal public `/health` endpoint, and reachable at
 `https://<your-service>.onrender.com`. Configure providers in the Admin UI
 after the first deploy.
 
-> **Security:** a public Render URL exposes Admin and Code session endpoints
-> with no separate authentication boundary. Anyone with the URL can change
-> configuration and operate code sessions. Do not deploy to Render with
-> sensitive provider keys unless you protect the service behind Render's
-> additional access controls or your own gateway. Proxy Authentication
-> protects the proxy API only; see [remote access guidance](docs/oh-my-fox/remote-access.md).
+> **Security:** the updated blueprint generates separate `OMM_ADMIN_TOKEN`
+> and `ANTHROPIC_AUTH_TOKEN` secrets and enables model proxy authentication.
+> Admin uses HTTP Basic (username `omm`, password = `OMM_ADMIN_TOKEN`) or
+> Bearer auth for automation. Retrieve/manage these values in Render's secret
+> environment settings, not in chat. Use HTTPS. `/admin/api/status` is protected;
+> `/health` is public liveness only. Existing services must explicitly sync/set
+> these variables and verify unauthorized Admin requests return 401; changing
+> this file does not retroactively secure an existing deployment.
+>
+> Outside that blueprint, omitting `OMM_ADMIN_TOKEN` preserves legacy Admin
+> behavior without this credential guard. Do **not** expose that mode publicly.
+> Model proxy authentication is still a separate setting. The guard is a first
+> layer, not a sandbox, rate limiter or multi-user identity system.
+
+See the [security, WebDAV, packaging and IPA roadmap (Vietnamese)](docs/ohmymolik/security-cloud-platform-plan.vi.md).
+WebDAV and an iOS `.ipa` are planned, not implemented; the meaning of “IPA” still
+needs confirmation. “Keyless” never means an anonymous remote execution server.
 
 ## Prebuilt releases
 

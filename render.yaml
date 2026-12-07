@@ -6,8 +6,8 @@
 #   3. Paste this public repository URL into Render's New > Blueprint.
 #
 # The gateway reads PORT and HOST from the environment, so it binds Render's
-# router out of the box. /admin/api/status needs no auth and answers 200 once
-# the server is live, which makes it the health check below.
+# router out of the box. /health is a public, minimal liveness check.
+# Admin and model API credentials are generated separately for new blueprints.
 #
 # The free plan is fine for trying OMM out; for steady traffic move to starter
 # or higher — free instances sleep after inactivity and restart cold. Provider
@@ -23,9 +23,15 @@ services:
     region: singapore
     branch: main
     autoDeploy: true
-    healthCheckPath: /admin/api/status
+    healthCheckPath: /health
     numInstances: 1
     envVars:
+      - key: OMM_ADMIN_TOKEN
+        generateValue: true
+      - key: PROXY_AUTH_ENABLED
+        value: "true"
+      - key: ANTHROPIC_AUTH_TOKEN
+        generateValue: true
       - key: PYTHONUNBUFFERED
         value: "1"
       - key: OPENAI_API_KEY

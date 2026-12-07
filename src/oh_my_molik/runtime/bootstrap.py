@@ -104,7 +104,9 @@ def build_asgi_app(
         web_tools=HTTPWebToolsClient(),
         code=code_service,
     )
-    return RuntimeASGIApp(create_app(services), runtime)
+    return RuntimeASGIApp(
+        create_app(services, admin_token=os.environ.get("OMM_ADMIN_TOKEN")), runtime
+    )
 
 
 def _load_openai_provider(*, auth: OpenAIAuthManager) -> ProviderFactory:

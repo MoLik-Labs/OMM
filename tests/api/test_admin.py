@@ -2699,3 +2699,34 @@ def test_admin_launch_url_uses_loopback_for_wildcard_host() -> None:
     settings = Settings.model_construct(host="0.0.0.0", port=8082)
 
     assert local_admin_url(settings) == "http://127.0.0.1:8082/admin"
+
+
+def test_explicit_admin_guard_protects_status_config_and_code_routes(
+    client: TestClient,
+):
+    from oh_my_molik.api.app import create_app
+
+    app = create_test_app()
+    token = "test-only-" + "b" * 40
+    guarded = create_app(app_services(app), admin_token=token)
+    with TestClient(guarded, base_url="https://omm.test") as secured:
+        for path in (
+            "/admin",
+            "/admin/api/status",
+            "/admin/api/config",
+            "/admin/api/code/bootstrap",
+        ):
+            assert secured.get(path).status_code == 401
+        assert secured.get("/health").status_code == 200
+        response = secured.get("/admin/api/status", auth=("omm", token))
+        assert response.status_code == 200
+        assert response.headers["cache-control"] == "no-store"
+        assert (
+            secured.post(
+                "/admin/api/code/sessions",
+                auth=("omm", token),
+                headers={"Origin": "https://evil.test"},
+                json={},
+            ).status_code
+            == 403
+        )
