@@ -2372,13 +2372,15 @@ def test_workspace_editor_saves_restores_draft_and_rejects_external_changes(
     target.write_bytes(b"print(1)\r\n")
     create_session(page, admin_base_url, tmp_path)
     workspace = page.locator("#codeWorkspace")
-    workspace.locator(":scope > summary").click()
+    if not workspace.evaluate("node => node.open"):
+        workspace.locator(":scope > summary").click()
     workspace.get_by_role("button", name="[FILE] hello.py", exact=True).click()
     editor = workspace.get_by_role("textbox", name="File contents", exact=True)
     expect(editor).to_have_value("print(1)\n")
     editor.fill("print(2)\n")
     page.reload()
-    workspace.locator(":scope > summary").click()
+    if not workspace.evaluate("node => node.open"):
+        workspace.locator(":scope > summary").click()
     workspace.get_by_role("button", name="[FILE] hello.py", exact=True).click()
     expect(editor).to_have_value("print(2)\n")
     workspace.get_by_role("button", name="Save file", exact=True).click()

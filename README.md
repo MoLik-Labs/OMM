@@ -174,8 +174,9 @@ after the first deploy.
 > layer, not a sandbox, rate limiter or multi-user identity system.
 
 See the [security, WebDAV, packaging and IPA roadmap (Vietnamese)](docs/ohmymolik/security-cloud-platform-plan.vi.md).
-WebDAV and an iOS `.ipa` are planned, not implemented; the meaning of “IPA” still
-needs confirmation. “Keyless” never means an anonymous remote execution server.
+WebDAV is planned, not implemented. An [iOS thin-client foundation](ios/README.md)
+now has a SwiftUI read-only UI and a simulator build target; a signed `.ipa` is
+not available yet. “Keyless” never means an anonymous remote execution server.
 
 ## Prebuilt releases
 

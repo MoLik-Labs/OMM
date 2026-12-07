@@ -9,8 +9,8 @@ checkbox, nhưng không dùng “bảo mật” làm lý do bỏ qua usability/h
 
 - OMM là workbench/control plane; FCC là routing/compatibility; Hermes/Codex là
   execution engine. Quyền chạy agent tương đương quyền thao tác trên runner.
-- “IPA” tạm hiểu là ứng dụng iOS `.ipa`, **chưa được xác nhận**. Không bắt đầu
-  một fork native hoặc thiết kế signing trước khi xác nhận nghĩa và phạm vi.
+- Người dùng đã xác nhận “IPA” là ứng dụng iOS `.ipa`. Bắt đầu thin client native;
+  signing/distribution vẫn cần chọn trước khi phát hành, không giả chứng chỉ.
 - “Keyless” có ít nhất ba nghĩa: local không nhập khóa; đăng nhập bằng passkey/
   OIDC thay token thủ công; dùng model local không cần provider API key. Không
   nghĩa nào tự động cho phép anonymous remote shell hoặc dùng model trả phí miễn phí.
@@ -32,7 +32,7 @@ checkbox, nhưng không dùng “bảo mật” làm lý do bỏ qua usability/h
 | Code workspace | Upload, explorer, editor và revision checks; không phải sandbox hay multi-tenant filesystem |
 | Hermes | Adapter thử nghiệm opt-in; chưa có live validation đầy đủ với bản Hermes pin |
 | Runtime/package | Python hỗ trợ chính; Rust/Go experimental; archive native không mặc nhiên có parity với Python |
-| WebDAV / iOS IPA | Chưa có connector hoặc app iOS sản xuất |
+| WebDAV / iOS IPA | Chưa có connector; có source thin client iOS read-only, chưa có signed IPA |
 
 ## 2. Threat model và tài sản phải bảo vệ
 
@@ -179,7 +179,7 @@ container hoặc một đường dẫn đã resolve là sandbox đầy đủ.
 - Gate: matrix phải đạt cho từng artifact được gọi supported; thiếu signing/notary
   phải đánh dấu unsigned rõ, không phát hành như release chính thức.
 
-## 7. Workstream I — iOS/IPA, nếu đúng ý người dùng
+## 7. Workstream I — iOS/IPA (đã xác nhận)
 
 - Trước tiên chốt PWA hay app native, iPhone/iPad, offline needs và distribution
   (TestFlight/App Store/ad hoc). Không coi .ipa là binary chạy được mọi thiết bị.
@@ -247,6 +247,16 @@ xanh nếu gate integration/live verification còn thiếu.
 2. Audit toàn bộ URL/redirect/outbound clients trước khi viết connector DAV.
 3. Thêm secret provisioning/rotation CLI + redaction/support bundle tests.
 4. Chốt profile local-keyless và authenticated-remote; UX migration cho deployment cũ.
-5. Xác nhận nghĩa IPA; chỉ sau đó chọn technology/distribution và signing workflow.
+5. IPA đã được xác nhận; chọn distribution/signing và kiểm thử thiết bị trước release.
 6. Đo baseline workspace/Hermes streaming; hoàn tất live Hermes smoke riêng,
    không để roadmap bảo mật làm người dùng hiểu nhầm các tính năng cũ đã production-ready.
+
+## 12. Khởi đầu iOS sau xác nhận của người dùng
+
+Đã thêm `ios/`: Swift package core + SwiftUI app + Xcode project/scheme, icon OMM
+và workflow macOS test/build simulator không dùng signing secrets. Client chỉ
+đọc status/session/transcript, không render HTML, không chạy engine trên iOS.
+Credential hiện chỉ ở memory, disconnect khi inactive; chưa triển khai Keychain
+vì scoped pairing/revoke của server chưa xong. Admin token vẫn là quyền rộng: UI
+read-only không phải RBAC. Chưa có IPA ký thật hay test thiết bị thực. Xem
+`ios/README.md` cho giới hạn và release gate, không gọi simulator build là IPA ready.
