@@ -2701,9 +2701,7 @@ def test_admin_launch_url_uses_loopback_for_wildcard_host() -> None:
     assert local_admin_url(settings) == "http://127.0.0.1:8082/admin"
 
 
-def test_explicit_admin_guard_protects_status_config_and_code_routes(
-    client: TestClient,
-):
+def test_explicit_admin_guard_protects_status_config_and_code_routes() -> None:
     from oh_my_molik.api.app import create_app
 
     app = create_test_app()
