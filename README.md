@@ -781,7 +781,14 @@ Pinned source-only research checkouts now cover
 Can Bölük and Stencil Labs), and
 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DeepSeek AI).
 All three inspected revisions carry MIT licenses. See the
-[Vietnamese research notes, exact pins and local-first OpenCode profile](docs/ohmymolik/harness-research/README.vi.md).
+[Vietnamese research notes, exact pins and optional local OpenCode profile](docs/ohmymolik/harness-research/README.vi.md).
 Cloning/source review does not establish a working OMM browser adapter or
 unlimited provider usage; local inference avoids cloud API quotas, not hardware
 or context limits. No quota-evasion or identity-rotation workflow is included.
+
+
+**Harness direction:** cloud-first, prioritizing OpenCode and authorized Freebuff
+access. Local AI is optional and opt-in, not an automatic fallback. See the
+[third-party Freebuff proxy review](docs/ohmymolik/harness-research/freebuff-review.vi.md)
+and [optional llama.cpp / Hugging Face setup notes](docs/ohmymolik/harness-research/llama-cpp-optional.vi.md).
+The proxy is reviewed as a reference, not installed, endorsed or integrated.

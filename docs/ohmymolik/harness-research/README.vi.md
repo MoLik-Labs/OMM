@@ -33,9 +33,21 @@ không đồng nghĩa với quyền tăng quota. Thiết kế OMM không dùng x
 proxy identity hay xóa state để che usage. Fallback chỉ tới endpoint người dùng có
 quyền sử dụng và đã đồng ý gửi dữ liệu; không tự chuyển source code sang cloud khác.
 
-## OpenCode: hướng dùng lâu dài đề xuất
+## OpenCode: cloud-first theo lựa chọn người dùng
 
-### 1. Local-first cho thử nghiệm thường xuyên
+**Cloud là hướng chính. Local AI chỉ là tùy chọn opt-in, tắt mặc định.**
+Không tự chuyển sang local khi cloud lỗi/hết quota; không ép người dùng tải model.
+Ưu tiên OpenCode với provider được phép sử dụng; Freebuff cần phân biệt native
+CLI được hỗ trợ với proxy bên thứ ba. Xem
+[review Freebuff proxy](freebuff-review.vi.md) trước khi đưa credential vào proxy.
+Catalog model, quyền truy cập và data-use phải lấy từ nguồn chính thức đang dùng,
+không dựa trên danh sách tĩnh của repo proxy.
+
+### Tùy chọn phụ: local AI cho người chủ động bật
+
+Đây không phải lộ trình mặc định. Xem
+[hướng dẫn llama.cpp và kiểm tra model HF](llama-cpp-optional.vi.md).
+
 
 Tại revision đã đọc, tài liệu providers mô tả tự phát hiện Ollama tại loopback
 `http://127.0.0.1:11434`, LM Studio tại `http://127.0.0.1:1234/v1` và vLLM tại
@@ -61,7 +73,7 @@ Không có quota API cloud nếu toàn bộ inference thực sự ở máy riên
 phí điện, máy, thời gian, dung lượng model và giới hạn chất lượng/context.
 Không cấu hình cloud fallback ngầm cho chế độ local-only.
 
-### 2. Giảm token và request trước khi thêm tài nguyên
+### Tối ưu cloud: giảm token và request trước khi thêm tài nguyên
 
 - Một task có mục tiêu và tiêu chí hoàn thành rõ ràng; checkpoint trước khi đổi
   nhánh công việc. Không mở lại task bằng cách gửi lại toàn repo mỗi vòng.
@@ -72,7 +84,7 @@ Không cấu hình cloud fallback ngầm cho chế độ local-only.
 - Không retry prompt có tool side effect nếu chưa biết tool đã chạy hay chưa.
 - Không coi việc giá hiển thị bằng 0 là không có quota gói thuê bao.
 
-### 3. Cloud có ngân sách rõ ràng
+### Cloud có ngân sách rõ ràng
 
 Đề xuất cho adapter OMM tương lai, **chưa triển khai** trong increment nghiên cứu:
 
