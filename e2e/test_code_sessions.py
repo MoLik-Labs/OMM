@@ -2421,3 +2421,22 @@ def test_workspace_open_state_survives_epoch_resynchronization(
     expect(
         workspace.get_by_role("button", name="[FILE] hello.py", exact=True)
     ).to_be_visible()
+
+
+def test_harness_directory_stays_open_after_epoch_resynchronization(
+    page: Page, admin_base_url: str
+) -> None:
+    control_feed(page)
+    page.goto(f"{admin_base_url}/admin/code")
+    directory = page.locator("#codeHarnessCatalog")
+    directory.locator(":scope > summary").click()
+    picker = page.get_by_role("combobox", name="Explore a harness", exact=True)
+    expect(picker).to_be_visible()
+    page.evaluate("""() => {
+      const data = {...window.lastCodeReady, epoch: 'directory-epoch-regression'};
+      window.codeFeed.dispatchEvent(new MessageEvent('feed.ready', {data: JSON.stringify(data)}));
+    }""")
+    expect(directory).to_have_attribute("open", "")
+    expect(picker).to_be_visible()
+    picker.select_option("claude")
+    expect(directory.locator("code")).to_have_text("fcc-claude")

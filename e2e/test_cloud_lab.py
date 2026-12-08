@@ -98,3 +98,37 @@ def test_cloud_lab_cooldown_blocks_replay_and_filter_resets_consent(
     page.locator("#freeOnly").uncheck()
     page.locator("#model").select_option("first")
     expect(page.locator("#send")).to_be_disabled()
+
+
+def test_cloud_lab_streaming_requires_terminal_and_renders_plain_text(
+    page: Page, admin_base_url: str
+) -> None:
+    page.route(
+        "**/v1/models",
+        lambda route: route.fulfill(json={"data": [{"id": "opencode_zen/test"}]}),
+    )
+
+    def stream(route: Route) -> None:
+        payload = object_payload(route.request.post_data_json)
+        assert payload["stream"] is True
+        assert route.request.headers["x-omm-route-mode"] == "strict"
+        route.fulfill(
+            content_type="text/event-stream",
+            body=(
+                'data: {"choices":[{"delta":{"content":"<script>Xin chào</script>"},"finish_reason":null}]}\r\n\r\n'
+                'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\r\n\r\n'
+                "data: [DONE]\r\n\r\n"
+            ),
+        )
+
+    page.route("**/v1/chat/completions", stream)
+    page.goto(f"{admin_base_url}/admin/cloud-lab")
+    page.locator("#load").click()
+    expect(page.locator("#model")).to_have_value("opencode_zen/test")
+    page.locator("#stream").check()
+    page.locator("#prompt").fill("Test streaming")
+    page.locator("#consent").check()
+    page.locator("#send").click()
+    expect(page.locator("#status")).to_contain_text("COMPLETE")
+    expect(page.locator("#response")).to_have_text("<script>Xin chào</script>")
+    expect(page.locator("#response script")).to_have_count(0)

@@ -435,3 +435,23 @@ editor vẫn unresolved; không sửa mù hoặc skip test để che timeout.
   integration; không tăng timeout, không skip test và không nới path permissions.
 - Local checks: 10 Node tests, Chromium epoch regression, Ruff và targeted pyrefly.
   Full Python 3.14 API/application tests chưa chạy trong sandbox.
+
+### Tiến độ bổ sung: SSE text + harness epoch
+
+Đã triển khai SSE text opt-in thay vì đổi mặc định toàn bộ preview: fail-closed
+terminal validation, output/response caps, abort, strict route và không replay.
+Client suite 13/13 và browser mocked-source kiểm tra plain text/XSS, partial EOF,
+strict request, mobile layout đạt. Thêm E2E server cho SSE; chưa chạy full Python
+3.14 local. Harness directory giữ trạng thái mở khi epoch resync, reproducer
+Chromium đỏ → xanh; không khẳng định đã giải quyết toàn bộ timeout Windows.
+
+Tiếp theo theo thứ tự ưu tiên:
+1. Đọc CI sau constructor retry deadline fix; chặn merge nếu còn shard đỏ.
+2. Xác nhận E2E disclosure/SSE trên Linux và Windows; bổ sung stalled-body abort
+   và lỗi SSE sau một phần text qua transport thật, không chỉ mocked fulfill.
+3. Contract live opt-in bằng provider được cấp quyền: 429/Retry-After, cắt stream,
+   stop/length, hủy trong lúc đọc; không lưu secret hoặc prompt vào log.
+4. Chuẩn hóa quota-aware cooldown giữa model được người dùng chọn, hiển thị lý do
+   và yêu cầu consent khi đổi model; không reset identity hay né entitlement.
+5. Coding-session adapter OpenCode/Hermes: permission boundary, tool approvals,
+   workspace isolation, reconnect và session persistence trước khi tuyên bố tích hợp.

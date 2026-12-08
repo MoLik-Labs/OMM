@@ -137,3 +137,18 @@ file button không còn hiển thị. Sửa giữ disclosure cho cùng session I
 listing mới; không giữ file snapshot cũ và không lan trạng thái sang session khác.
 Reproducer local đã fail trước và pass sau fix. Có E2E epoch regression mới.
 Chưa đủ bằng chứng để khẳng định mọi timeout Windows lịch sử đã hết; cần CI Windows.
+
+## SSE text alpha và disclosure regression (2026-10-27)
+
+- Có checkbox opt-in SSE; mặc định JSON như trước. Cả hai gửi strict route,
+  cùng consent, timeout 60 giây và không tự retry/replay.
+- Parser xử lý UTF-8 chia byte và CRLF; giới hạn response 1 MiB, text 65.536
+  ký tự. Chỉ thành công sau finish reason stop/length và `[DONE]`.
+- Tool/function calls, JSON lỗi, error frame, kết thúc thiếu terminal đều báo lỗi;
+  phần text đã nhận có thể còn hiển thị nhưng không được gắn COMPLETE. Không thực
+  thi tool, không render HTML, không hiển thị nội dung error riêng tư từ provider.
+- Node client 13/13; Chromium source UI với mocked SSE kiểm tra strict header,
+  tiếng Việt/plain text, terminal, partial failure, không replay, mobile không tràn.
+  Đây không phải kết quả inference thật hoặc E2E toàn server Python 3.14.
+- Giữ mở harness directory khi library epoch đổi, tương tự workspace. Reproducer
+  Chromium fail trước/pass sau; có server E2E regression, CI Windows vẫn cần xác nhận.

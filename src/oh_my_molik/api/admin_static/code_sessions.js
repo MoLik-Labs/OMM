@@ -1274,6 +1274,8 @@
   function shell() {
     // Epoch reconciliation can rebuild this shell while a directory request is
     // pending. Preserve disclosure only for the same session; reload its data.
+    const previousDirectory = root.querySelector("#codeHarnessCatalog");
+    const reopenDirectory = !selected && previousDirectory?.open;
     const previousWorkspace = root.querySelector("#codeWorkspace");
     const reopenWorkspace =
       previousWorkspace?.dataset.sessionId === selected && previousWorkspace.open;
@@ -1563,6 +1565,7 @@
       const wrapper = element("div", undefined, "session-library");
       const explorer = element("details", undefined, "code-harness-catalog");
       explorer.id = "codeHarnessCatalog";
+      if (reopenDirectory) explorer.open = true;
       wrapper.append(header, explorer, search, message, library, more);
       root.append(wrapper);
     }

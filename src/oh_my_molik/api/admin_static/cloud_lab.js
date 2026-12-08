@@ -1,4 +1,4 @@
-import {modelsFromPayload, requestJSON, completionText, PreviewHTTPError} from './cloud_lab_client.js';
+import {modelsFromPayload, requestJSON, completionText, PreviewHTTPError, streamCompletion} from './cloud_lab_client.js';
 const $ = id => document.getElementById(id);
 let models = [], active, cooldownTimer;
 let catalogRetryAt = 0;
@@ -32,6 +32,7 @@ function controls() {
   $('load').disabled = !!active || catalogWait > 0;
   $('send').disabled = !!active || modelWait > 0 || !$('model').value || !models.some(m=>m.id === $('model').value);
   $('stop').disabled = !active;
+  $('stream').disabled = !!active;
   $('model').disabled = !!active || !$('model').value;
 }
 function safeError(error) {
@@ -50,7 +51,7 @@ async function run(task, scope) {
       else if (scope?.model) modelCooldowns.set(scope.model, error.retryAt);
       updateCooldowns();
     }
-    if ($('timing').textContent === 'WAITING / NON-STREAMING') $('timing').textContent = 'STOPPED / NO AUTOMATIC RETRY';
+    if ($('timing').textContent.startsWith('WAITING /') || $('timing').textContent === 'STREAMING / PARTIAL') $('timing').textContent = 'STOPPED / NO AUTOMATIC RETRY';
     status(safeError(error));
   }
   finally { active = undefined; controls(); }
@@ -68,18 +69,28 @@ $('load').addEventListener('click', () => {
 $('promptForm').addEventListener('submit', event => {
   event.preventDefault();
   const model = $('model').value, prompt = $('prompt').value.trim();
+  const streaming = $('stream').checked;
   if ((modelCooldowns.get(model) || 0) > Date.now()) return;
   if (!prompt || prompt.length > 8000 || !$('consent').checked || !models.some(m=>m.id===model)) return;
   run(async signal => {
-    $('response').textContent = ''; $('timing').textContent = 'WAITING / NON-STREAMING';
+    $('response').textContent = ''; $('timing').textContent = streaming ? 'WAITING / STREAMING' : 'WAITING / NON-STREAMING';
     status(`RUNNING / ${model}`);
     const start = performance.now();
-    const payload = await requestJSON('/v1/chat/completions', {
-      key: $('apiKey').value, signal,
-      body: {model, messages: [{role:'user',content:prompt}], stream:false, max_tokens:1024},
-    });
+    if (streaming) {
+      await streamCompletion({model, prompt, key: $('apiKey').value, signal, onText: text => {
+        $('response').textContent = text;
+        $('timing').textContent = 'STREAMING / PARTIAL';
+        status('STREAMING / Nội dung chưa hoàn tất. Không thực thi tool hoặc tự retry.');
+      }});
+    } else {
+      const payload = await requestJSON('/v1/chat/completions', {
+        key: $('apiKey').value, signal,
+        body: {model, messages: [{role:'user',content:prompt}], stream:false, max_tokens:1024},
+      });
+      signal.throwIfAborted();
+      $('response').textContent = completionText(payload);
+    }
     signal.throwIfAborted();
-    $('response').textContent = completionText(payload);
     $('timing').textContent = `${((performance.now()-start)/1000).toFixed(1)}s / ${model}`;
     status('COMPLETE / Một request. Không tự gọi tiếp hoặc chạy tool.');
   }, {model});
