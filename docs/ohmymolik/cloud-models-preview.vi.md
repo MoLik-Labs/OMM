@@ -75,3 +75,22 @@ chưa kiểm tra usage/pricing/entitlement hoặc real-provider model compatibil
 Tiếp theo: live provider smoke với credential do deployment quản lý, bounded SSE,
 usage có nguồn gốc rõ ràng, metadata pricing có timestamp và adapter OpenCode
 session riêng với approval/cancellation được kiểm chứng.
+
+## Alpha increment: reset hints và consent
+
+- Error 429 có `Retry-After` hợp lệ được hiển thị cooldown theo catalog/model.
+  Parser nhận seconds hoặc HTTP IMF-fixdate; không rút ngắn long reset hint.
+- Nút tương ứng bị khóa trong thời gian chờ; hết chờ không tự gửi lại. Hint thiếu/
+  invalid giữ trạng thái unknown, không bịa thời gian reset.
+- Đây là UX per-tab, không phải server-enforced rate limiter. Reload hoặc tab khác
+  không giữ timer; quota thực vẫn do upstream quản lý. Clear nội dung không xóa
+  cooldown còn hiệu lực trong tab hiện tại.
+- Nếu server OMM không giữ Retry-After trong error response, client chỉ báo 429;
+  audit propagation ở backend vẫn là backlog, không gọi đã hỗ trợ mọi provider.
+- Consent bị reset khi filter làm thay đổi model hiệu lực, không chỉ khi người dùng
+  trực tiếp đổi select.
+- Bộ Node tests hiện có 9 tests đạt. Chromium mock regression xác minh cooldown,
+  không replay, consent invalidation và mobile overflow; không live-call provider.
+
+Kế hoạch coding/debug dài hạn:
+[`super-long-coding-debug-plan.vi.md`](super-long-coding-debug-plan.vi.md).

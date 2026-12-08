@@ -810,3 +810,11 @@ for model combos, quota visibility, transport handling and tool-output filtering
 See the [scoped research notes](docs/ohmymolik/harness-research/9router-review.vi.md).
 No upstream proxy is installed or integrated by this source review; token savings
 and unlimited-availability claims have not been independently verified.
+
+### Long-term coding and debugging execution plan
+
+The [Vietnamese SUPER LONG coding/debug plan](docs/ohmymolik/super-long-coding-debug-plan.vi.md)
+tracks source-review coverage, current CI failures, OpenCode adapter gates, cloud
+routing/cooldowns, real PTY isolation, team security, WebDAV, iOS signing, optional
+llama.cpp/Hugging Face setup, packaging and release verification. Planned work is
+explicitly separated from implemented/tested capabilities.

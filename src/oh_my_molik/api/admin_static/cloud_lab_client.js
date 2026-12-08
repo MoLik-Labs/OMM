@@ -1,3 +1,24 @@
+// Parse upstream reset hints without turning a long wait into an earlier retry.
+export function parseRetryAfter(value, now = Date.now()) {
+  if (typeof value !== 'string' || value.length > 128) return null;
+  const text = value.trim();
+  if (/^\d+$/.test(text)) {
+    const delay = Number(text) * 1000;
+    const at = now + delay;
+    return Number.isSafeInteger(delay) && Number.isSafeInteger(at) && at <= 8640000000000000 ? at : null;
+  }
+  if (!/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT$/.test(text)) return null;
+  const at = Date.parse(text);
+  return Number.isFinite(at) ? Math.max(now, at) : null;
+}
+export class PreviewHTTPError extends Error {
+  constructor(status, message, retryAt) {
+    super(message);
+    this.name = 'PreviewHTTPError';
+    this.status = status;
+    this.retryAt = retryAt;
+  }
+}
 // Cloud preview client. Provider credentials stay on the OMM server.
 const LOCAL = /^(ollama|llamacpp|lmstudio)\//;
 export function modelsFromPayload(payload) {
@@ -36,7 +57,8 @@ export async function requestJSON(path, {key = '', body, signal, fetcher = fetch
     const hint = response.status === 429 ? 'Quota/rate limit reached. Wait for the provider reset; no automatic retry.'
       : response.status === 401 || response.status === 403 ? 'Check the OMM model API key and provider access.'
       : 'Check OMM provider configuration and server availability.';
-    throw new Error(`HTTP ${response.status}. ${hint}`);
+    throw new PreviewHTTPError(response.status, `HTTP ${response.status}. ${hint}`,
+      parseRetryAfter(response.headers.get('Retry-After')));
   }
   if (!response.body) throw new Error('Empty response.');
   const reader = response.body.getReader();

@@ -49,3 +49,19 @@ test('OMM wire IDs preserved while provider refs drive cloud filtering and order
   assert.deepEqual(models.map(m=>m.id),['wire-cloud','wire-free']);
   assert.equal(models[1].freeHint,true);
 });
+test('Retry-After respects seconds and HTTP dates without shortening long waits', async()=>{
+  const {parseRetryAfter} = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+  const now=Date.parse('2026-10-27T00:00:00Z');
+  assert.equal(parseRetryAfter('120',now),now+120000);
+  assert.equal(parseRetryAfter('Tue, 27 Oct 2026 01:00:00 GMT',now),now+3600000);
+  assert.equal(parseRetryAfter('86400',now),now+86400000);
+  for(const value of [null,'','-1','0.5','Infinity','1e10','garbage','9'.repeat(100)]) assert.equal(parseRetryAfter(value,now),null);
+});
+test('HTTP errors expose safe status/reset metadata, not the upstream body',async()=>{
+  await assert.rejects(requestJSON('/v1/chat/completions',{body:{model:'test'},fetcher:async()=>new Response('sensitive body',{status:429,headers:{'Retry-After':'3600'}})}),error=>{
+    assert.equal(error.status,429);
+    assert.ok(error.retryAt > Date.now()+3590000);
+    assert.ok(!error.message.includes('sensitive'));
+    return true;
+  });
+});

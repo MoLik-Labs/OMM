@@ -58,3 +58,42 @@ def test_cloud_lab_reports_quota_without_retry(page: Page, admin_base_url: str) 
     expect(page.locator("#status")).not_to_contain_text("private upstream detail")
     expect(page.locator("#send")).to_be_disabled()
     assert len(attempts) == 1
+
+
+def test_cloud_lab_cooldown_blocks_replay_and_filter_resets_consent(
+    page: Page, admin_base_url: str
+) -> None:
+    page.route(
+        "**/v1/models",
+        lambda route: route.fulfill(
+            json={
+                "data": [
+                    {"id": "first", "provider_model_ref": "opencode_zen/example"},
+                    {"id": "second", "provider_model_ref": "open_router/example:free"},
+                ]
+            }
+        ),
+    )
+    requests: list[str] = []
+
+    def limited(route: Route) -> None:
+        requests.append(route.request.url)
+        route.fulfill(status=429, headers={"Retry-After": "3600"}, body="private")
+
+    page.route("**/v1/chat/completions", limited)
+    page.goto(f"{admin_base_url}/admin/cloud-lab")
+    page.locator("#load").click()
+    expect(page.locator("#model")).to_have_value("first")
+    page.locator("#prompt").fill("Test quota handling")
+    page.locator("#consent").check()
+    page.locator("#send").click()
+    expect(page.locator("#cooldown")).to_contain_text("Model:")
+    expect(page.locator("#send")).to_be_disabled()
+    assert len(requests) == 1
+    # Filtering changes the effective destination, so prior consent is invalid.
+    page.locator("#freeOnly").check()
+    expect(page.locator("#model")).to_have_value("second")
+    expect(page.locator("#consent")).not_to_be_checked()
+    page.locator("#freeOnly").uncheck()
+    page.locator("#model").select_option("first")
+    expect(page.locator("#send")).to_be_disabled()
