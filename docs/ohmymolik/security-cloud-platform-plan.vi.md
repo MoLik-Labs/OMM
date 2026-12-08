@@ -270,3 +270,19 @@ read-only không phải RBAC. Chưa có IPA ký thật hay test thiết bị th�
   loại ID trùng và chặn trên 500 items/view; không âm thầm cắt một page lịch sử.
 - Test cursor opaque được thêm vào Swift suite; thay đổi mới phải chờ CI riêng.
   Không chạy được red/green tại sandbox vì thiếu Swift/Xcode.
+
+
+### Increment: credential snapshot-only cho mobile
+
+- Bổ sung `OMM_READ_TOKEN` độc lập, chỉ Bearer, bắt buộc có Admin token khác biệt.
+  Allowlist GET/HEAD status, danh sách session, detail UUID và history `/items`.
+- Từ chối config/files/bootstrap/events, mutations và mọi route mới không có trong
+  allowlist. Basic vẫn chỉ dành cho Admin. Render mới generate ba khóa riêng:
+  Admin, read-only và model/proxy; deployment cũ cần đồng bộ env thủ công.
+- iOS khuyến nghị read-only token, không thay đổi memory-only credential policy.
+- Đây là shared secret đọc toàn bộ session, chưa phải pairing/RBAC theo thiết bị.
+  Chưa có expiry/hot rotation/audit/rate limit. Revocation bằng đổi env + restart
+  mọi replica; không thu hồi dữ liệu client đã tải. Status vẫn chứa metadata vận hành.
+- Swift history commit `ddfeb16c`: workflow `47949322560` thành công core tests
+  và simulator build. Increment token mới phải chờ CI/integration riêng.
+- Hướng dẫn chi tiết: `docs/ohmymolik/read-only-access.md`.

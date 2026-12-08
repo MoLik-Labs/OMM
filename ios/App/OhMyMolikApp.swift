@@ -111,14 +111,14 @@ private struct ConnectionView: View {
                 Section {
                     Text("[ OMM / REMOTE ]").font(.title2.monospaced().bold()).foregroundStyle(.mint)
                     Text("iOS thin client · read-only preview").font(.caption.monospaced())
-                    Text("Connect only to a server you trust. The Admin token grants broad server access even though this client only reads data. Credentials are not saved and the connection closes when this app becomes inactive.")
+                    Text("Connect only to a server you trust. Prefer a server read-only token. An Admin token grants broad server access even though this client only reads data. Credentials are not saved and the connection closes when this app becomes inactive.")
                         .font(.footnote)
                 }
                 Section("[ CONNECTION ]") {
                     TextField("https://your-server", text: $model.server)
                         .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                         .accessibilityLabel("OMM HTTPS server")
-                    SecureField("Admin token", text: $model.token)
+                    SecureField("Read-only token (recommended)", text: $model.token)
                         .textInputAutocapitalization(.never).autocorrectionDisabled().privacySensitive()
                     Button("[ CONNECT ]") { Task { await model.connect() } }
                         .disabled(model.isLoading || model.token.isEmpty)

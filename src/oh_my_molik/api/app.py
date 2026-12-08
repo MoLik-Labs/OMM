@@ -58,13 +58,25 @@ def _public_http_error_message(detail: object) -> str:
     return str(detail)
 
 
-def create_app(services: ApiServices, *, admin_token: str | None = None) -> FastAPI:
+def create_app(
+    services: ApiServices,
+    *,
+    admin_token: str | None = None,
+    read_token: str | None = None,
+) -> FastAPI:
     """Create the HTTP adapter around explicitly supplied runtime services."""
     validate_admin_token(admin_token)
+    validate_admin_token(read_token)
+    if read_token is not None and (admin_token is None or admin_token == read_token):
+        raise ValueError(
+            "Read-only access requires a distinct protected Admin credential"
+        )
     app = FastAPI(title="Oh My Molik Gateway", version=package_version())
     app.state.services = services
     if admin_token is not None:
-        app.add_middleware(AdminAccessMiddleware, token=admin_token)
+        app.add_middleware(
+            AdminAccessMiddleware, token=admin_token, read_token=read_token
+        )
     app.add_middleware(AdminNoStoreMiddleware)
     app.add_middleware(ClientRequestLifetimeMiddleware)
     app.add_middleware(RequestOutcomeMiddleware)

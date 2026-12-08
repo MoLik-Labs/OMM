@@ -6,6 +6,7 @@ rate limiter or multi-user identity system. Tokens never come from query strings
 """
 
 import base64
+import re
 import secrets
 from urllib.parse import urlsplit
 
@@ -13,12 +14,28 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from oh_my_molik.application.admin_credentials import validate_admin_token
 
+_READ_SESSION_PATH = re.compile(
+    r"/admin/api/code/sessions/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-"
+    r"[0-9a-f]{4}-[0-9a-f]{12}(?:/items)?"
+)
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 
 class AdminAccessMiddleware:
-    def __init__(self, app: ASGIApp, *, token: str | None) -> None:
+    def __init__(
+        self, app: ASGIApp, *, token: str | None, read_token: str | None = None
+    ) -> None:
         validate_admin_token(token)
+        validate_admin_token(read_token)
+        if read_token is not None and (
+            token is None or secrets.compare_digest(token, read_token)
+        ):
+            raise ValueError(
+                "Read-only access requires a distinct protected Admin credential"
+            )
+        self._read_token = (
+            read_token.encode("ascii") if read_token is not None else None
+        )
         self._app = app
         self._token = token.encode("ascii") if token is not None else None
 
@@ -39,10 +56,24 @@ class AdminAccessMiddleware:
         credentials = [
             value for key, value in headers if key.lower() == b"authorization"
         ]
-        if len(credentials) != 1 or not self._matches(credentials[0]):
+        if len(credentials) != 1:
+            await self._reject(send, 401)
+            return
+        admin = self._matches(credentials[0])
+        reader = self._matches_reader(credentials[0])
+        if not admin and not reader:
             await self._reject(send, 401)
             return
         method: str = scope.get("method", "GET")
+        if not admin and not (
+            method in {"GET", "HEAD"}
+            and (
+                path in {"/admin/api/status", "/admin/api/code/sessions"}
+                or _READ_SESSION_PATH.fullmatch(path) is not None
+            )
+        ):
+            await self._reject(send, 403, scope_denied=True)
+            return
         if method not in _SAFE_METHODS and not self._same_origin(headers):
             await self._reject(send, 403)
             return
@@ -70,6 +101,16 @@ class AdminAccessMiddleware:
             await send(message)
 
         await self._app(scope, receive, guarded_send)
+
+    def _matches_reader(self, credential: bytes) -> bool:
+        if self._read_token is None or len(credential) > 1024:
+            return False
+        parts = credential.split()
+        return (
+            len(parts) == 2
+            and parts[0].lower() == b"bearer"
+            and secrets.compare_digest(parts[1], self._read_token)
+        )
 
     def _matches(self, credential: bytes) -> bool:
         assert self._token is not None
@@ -119,7 +160,7 @@ class AdminAccessMiddleware:
             return False
 
     @staticmethod
-    async def _reject(send: Send, status: int) -> None:
+    async def _reject(send: Send, status: int, *, scope_denied: bool = False) -> None:
         headers = [
             (b"content-type", b"application/json"),
             (b"cache-control", b"no-store"),
@@ -140,6 +181,10 @@ class AdminAccessMiddleware:
                 "type": "http.response.body",
                 "body": b'{"detail":"Admin authentication required"}'
                 if status == 401
-                else b'{"detail":"Cross-site admin mutation rejected"}',
+                else (
+                    b'{"detail":"Read-only credential scope denied"}'
+                    if scope_denied
+                    else b'{"detail":"Cross-site admin mutation rejected"}'
+                ),
             }
         )

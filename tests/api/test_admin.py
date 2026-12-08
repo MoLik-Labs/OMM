@@ -2728,3 +2728,24 @@ def test_explicit_admin_guard_protects_status_config_and_code_routes() -> None:
             ).status_code
             == 403
         )
+
+
+def test_read_credential_cannot_reach_config_or_mutate_real_app() -> None:
+    from oh_my_molik.api.app import create_app
+
+    app = create_test_app()
+    reader = "test-reader-" + "r" * 40
+    guarded = create_app(
+        app_services(app), admin_token="test-admin-" + "a" * 40, read_token=reader
+    )
+    with TestClient(guarded, base_url="https://omm.test") as secured:
+        headers = {"Authorization": f"Bearer {reader}"}
+        assert secured.get("/admin/api/status", headers=headers).status_code == 200
+        assert secured.get("/admin/api/config", headers=headers).status_code == 403
+        assert (
+            secured.post(
+                "/admin/api/code/sessions", headers=headers, json={}
+            ).status_code
+            == 403
+        )
+        assert secured.get("/admin/api/code/events", headers=headers).status_code == 403

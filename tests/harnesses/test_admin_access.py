@@ -132,3 +132,86 @@ async def test_future_admin_websocket_routes_cannot_bypass_guard() -> None:
         {"type": "websocket", "path": "/admin/api/terminal"}, receive, send
     )
     assert messages == [{"type": "websocket.close", "code": 1008}]
+
+
+READ_TOKEN = "test-read-only-" + "b" * 40
+SESSION_PATH = "/admin/api/code/sessions/d7e788c5-cf2c-4bdd-ad14-de97fdf42cde"
+
+
+def test_read_token_requires_distinct_protected_admin_configuration() -> None:
+    for admin, reader in ((None, READ_TOKEN), (TOKEN, TOKEN), (TOKEN, "short")):
+        with pytest.raises(ValueError):
+            AdminAccessMiddleware(application, token=admin, read_token=reader)
+
+
+@pytest.mark.asyncio
+async def test_read_token_only_allows_explicit_snapshot_routes() -> None:
+    app = AdminAccessMiddleware(application, token=TOKEN, read_token=READ_TOKEN)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="https://omm.test"
+    ) as client:
+        headers = {"Authorization": f"Bearer {READ_TOKEN}"}
+        for path in (
+            "/admin/api/status",
+            "/admin/api/code/sessions?limit=2",
+            SESSION_PATH,
+            SESSION_PATH + "/items?before=opaque",
+        ):
+            response = await client.get(path, headers=headers)
+            assert response.status_code == 200
+            assert response.headers["cache-control"] == "no-store"
+        for path in (
+            "/admin",
+            "/admin/api/config",
+            "/admin/api/code/events",
+            "/admin/api/code/bootstrap",
+            SESSION_PATH + "/files",
+            SESSION_PATH + "/items/extra",
+            "/admin/api/code/sessions/not-a-uuid",
+        ):
+            assert (await client.get(path, headers=headers)).status_code == 403
+        for method in ("POST", "PUT", "PATCH", "DELETE", "OPTIONS"):
+            for path in (
+                "/admin/api/code/sessions",
+                SESSION_PATH,
+                SESSION_PATH + "/files",
+            ):
+                assert (
+                    await client.request(method, path, headers=headers)
+                ).status_code == 403
+        basic = base64.b64encode(f"omm:{READ_TOKEN}".encode()).decode()
+        assert (
+            await client.get(SESSION_PATH, headers={"Authorization": f"Basic {basic}"})
+        ).status_code == 401
+        # The full Admin credential retains its existing capabilities.
+        assert (
+            await client.post(
+                SESSION_PATH, headers={"Authorization": f"Bearer {TOKEN}"}
+            )
+        ).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_read_credential_never_comes_from_query_or_duplicate_headers() -> None:
+    app = AdminAccessMiddleware(application, token=TOKEN, read_token=READ_TOKEN)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="https://omm.test"
+    ) as client:
+        assert (
+            await client.get("/admin/api/status?token=" + READ_TOKEN)
+        ).status_code == 401
+        assert (
+            await client.get(
+                "/admin/api/status",
+                headers=[
+                    ("Authorization", f"Bearer {READ_TOKEN}"),
+                    ("Authorization", f"Bearer {TOKEN}"),
+                ],
+            )
+        ).status_code == 401
+        response = await client.get(
+            "/admin/api/config", headers={"Authorization": f"Bearer {READ_TOKEN}"}
+        )
+        assert response.json() == {"detail": "Read-only credential scope denied"}
+        assert READ_TOKEN not in response.text
+        assert TOKEN not in response.text

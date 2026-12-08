@@ -28,6 +28,8 @@ services:
     envVars:
       - key: OMM_ADMIN_TOKEN
         generateValue: true
+      - key: OMM_READ_TOKEN
+        generateValue: true
       - key: PROXY_AUTH_ENABLED
         value: "true"
       - key: ANTHROPIC_AUTH_TOKEN

@@ -105,7 +105,12 @@ def build_asgi_app(
         code=code_service,
     )
     return RuntimeASGIApp(
-        create_app(services, admin_token=os.environ.get("OMM_ADMIN_TOKEN")), runtime
+        create_app(
+            services,
+            admin_token=os.environ.get("OMM_ADMIN_TOKEN"),
+            read_token=os.environ.get("OMM_READ_TOKEN"),
+        ),
+        runtime,
     )
 
 

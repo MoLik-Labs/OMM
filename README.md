@@ -762,3 +762,13 @@ folder on any static host; there is no build step and no network call.
 ## License
 
 GNU Affero General Public License version 3 only (`AGPL-3.0-only`). See [LICENSE](LICENSE) for details.
+
+
+### Read-only remote clients
+
+Updated servers support an optional, distinct `OMM_READ_TOKEN` alongside
+`OMM_ADMIN_TOKEN` for native/mobile snapshot access without Admin write powers.
+New Render blueprints generate both independently; existing deployments need an
+explicit environment update. This credential can read all coding sessions and
+status metadata, not a single device/session. See
+[setup and security limitations](docs/ohmymolik/read-only-access.md).

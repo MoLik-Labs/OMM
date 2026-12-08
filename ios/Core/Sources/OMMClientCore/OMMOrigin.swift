@@ -8,7 +8,7 @@ public enum OMMError: Error, Equatable, LocalizedError, Sendable {
     public var errorDescription: String? {
         switch self {
         case .invalidOrigin: "Use an HTTPS server origin, without credentials, path, query or fragment."
-        case .invalidToken: "Enter a URL-safe Admin token containing 32–256 characters."
+        case .invalidToken: "Enter a URL-safe access token containing 32–256 characters."
         case .unauthorized: "Admin access was rejected. Check the token and server configuration."
         case .oversizedResponse: "The server response exceeds the mobile client limit."
         case .invalidResponse: "The server returned an unsupported response."
