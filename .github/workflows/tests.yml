@@ -157,6 +157,9 @@ jobs:
           cache: npm
           cache-dependency-path: docs/site/package-lock.json
 
+      - name: Cloud model preview client tests
+        run: node --test tests/browser/cloud_lab.test.mjs
+
       - name: Install documentation dependencies
         run: npm ci --prefix docs/site
 

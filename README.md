@@ -792,3 +792,14 @@ access. Local AI is optional and opt-in, not an automatic fallback. See the
 [third-party Freebuff proxy review](docs/ohmymolik/harness-research/freebuff-review.vi.md)
 and [optional llama.cpp / Hugging Face setup notes](docs/ohmymolik/harness-research/llama-cpp-optional.vi.md).
 The proxy is reviewed as a reference, not installed, endorsed or integrated.
+
+### Cloud Models Preview — OpenCode first
+
+Open `/admin/cloud-lab` (also linked from Admin) for the experimental cloud model
+playground. It reads the existing OMM catalog, prioritizes OpenCode Zen, and can
+send one real prompt through configured providers. A `:free` suffix is a hint,
+not a guarantee of zero cost or unlimited quota. Provider keys stay server-side;
+the form only accepts the OMM model API credential when needed.
+
+See [setup, tests and limitations](docs/ohmymolik/cloud-models-preview.vi.md).
+This does not install an OpenCode browser-session adapter or Freebuff proxy.

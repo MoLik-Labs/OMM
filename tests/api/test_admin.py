@@ -2749,3 +2749,20 @@ def test_read_credential_cannot_reach_config_or_mutate_real_app() -> None:
             == 403
         )
         assert secured.get("/admin/api/code/events", headers=headers).status_code == 403
+
+
+def test_cloud_lab_page_and_versioned_assets() -> None:
+    client = _local_client(create_test_app())
+    page = client.get("/admin/cloud-lab")
+    assert page.status_code == 200
+    assert "Cloud Models Preview" in page.text
+    assert "__FCC_VERSION__" not in page.text
+    assert page.headers["cache-control"] == "no-store"
+    for name in ("cloud_lab.css", "cloud_lab.js", "cloud_lab_client.js"):
+        assert (
+            client.get(f"/admin/assets/{package_version()}/{name}").status_code == 200
+        )
+    assert (
+        client.get(f"/admin/assets/{package_version()}/cloud_lab.html").status_code
+        == 404
+    )
