@@ -52,6 +52,11 @@
       "repository": "https://github.com/huggingface/huggingface_hub",
       "commit": "0966dc7101d136e7a0fce36a8b18c538c5e4785a",
       "status": "download documentation reviewed via GitHub; live Hugging Face catalog not reachable"
+    },
+    {
+      "repository": "https://github.com/decolua/9router",
+      "commit": "1f3117cd4102fa576654301a7d7f7b207361492b",
+      "status": "selected static source review only; no proxy installation, integration or live inference"
     }
   ]
 }
