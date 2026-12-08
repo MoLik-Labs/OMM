@@ -94,3 +94,26 @@ session riêng với approval/cancellation được kiểm chứng.
 
 Kế hoạch coding/debug dài hạn:
 [`super-long-coding-debug-plan.vi.md`](super-long-coding-debug-plan.vi.md).
+
+## Backend increment: selected recovery deadline → HTTP hint
+
+Audit xác nhận `ProviderRecoveryExhausted` đã có monotonic retry deadline, nhưng
+`finalize_provider_failure` trước đây chỉ đưa cooldown vào prose; canonical
+`ExecutionFailure` và terminal HTTP JSON response chưa giữ hint có cấu trúc.
+
+- Canonical failure nay có optional `retry_not_before` nội bộ. Re-finalization
+  giữ deadline và không chọn deadline sớm hơn khi recovery wrapper có hint ngắn hơn.
+- Terminal JSON error response chuyển deadline còn hiệu lực thành `Retry-After`
+  delta-seconds, làm tròn lên, không sao chép raw upstream header/secret.
+- Chat, Messages, Responses và Gemini handler chuyển failure tới shared response
+  helper. `x-should-retry: false` vẫn giữ; không thay đổi retry policy hoặc fallback.
+- Unknown/expired/non-finite/unrepresentable hint không được biến thành reset giả.
+- Đây chỉ là hint từ **recovery deadline đã được chọn**. Chưa bảo đảm mọi raw
+  upstream header đi được tới đây; không sửa headers sau khi SSE đã commit.
+- Frontend hiện chỉ đặt cooldown từ HTTP 429. Status khác có hint chưa được xem là
+  rate-limit UI; cần policy riêng trước khi mở rộng.
+
+Local: 6 isolated deadline-helper tests đạt trên Python 3.11; Ruff và targeted
+pyrefly sạch. Thêm provider finalization tests, core shape assertions và API
+contracts cho Messages/Responses/Chat có/không hint; runtime tests cần CI 3.14,
+chưa chạy local. Không có live provider request hoặc quota claim trong increment.

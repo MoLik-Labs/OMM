@@ -258,6 +258,7 @@ class MessagesHandler:
             error=failure,
         )
         return terminal_execution_error_response(
+            failure=failure,
             status_code=failure.status_code,
             content=anthropic_failure_payload(failure, request_id=request_id),
         )

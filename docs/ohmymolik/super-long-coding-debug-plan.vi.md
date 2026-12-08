@@ -407,3 +407,15 @@ làm trên branch Arena hiện tại; không tạo branch ngoài phiên này.
 Tài liệu liên quan: `security-cloud-platform-plan.vi.md`, `harness-platform-plan.vi.md`,
 `cloud-models-preview.vi.md`, `read-only-access.md`, `harness-research/README.vi.md`,
 `harness-research/9router-review.vi.md`, `hermes-integration-plan.vi.md`, `ios/README.md`.
+
+## 21. Execution update — recovery hints backend
+
+CLD-03 đã xác định một điểm mất metadata và implement đường selected recovery
+monotonic deadline → canonical failure → terminal JSON Retry-After. Giữ nguyên
+terminal no-replay header. Không forward raw headers tùy ý hoặc parse message prose.
+CLD-03 **chưa hoàn tất toàn provider**: cần CI integration, kiểm tra actual admission
+flows và raw upstream hint trước deadline selection. SSE sau commit không đổi header.
+
+Bằng chứng local: 6 helper tests đạt, targeted pyrefly 0 diagnostics, Ruff sạch.
+Đã thêm provider/API tests, chưa coi chúng pass trước khi CI chạy. DBG-01 Windows
+editor vẫn unresolved; không sửa mù hoặc skip test để che timeout.
