@@ -1,0 +1,11 @@
+{
+  "model": "ollama/qwen3:8b",
+  "compaction": {
+    "auto": true,
+    "background": false,
+    "keep": {
+      "tokens": 4096
+    },
+    "buffer": "20%"
+  }
+}

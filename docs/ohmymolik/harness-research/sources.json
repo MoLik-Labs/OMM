@@ -1,0 +1,26 @@
+{
+  "sources": [
+    {
+      "id": "opencode",
+      "repository": "https://github.com/anomalyco/opencode",
+      "commit": "2b6d482ede3cbae830fe1c53354cff7c58c73eac",
+      "license": "MIT",
+      "checkout": "untracked/harness-research/opencode"
+    },
+    {
+      "id": "oh-my-pi",
+      "repository": "https://github.com/can1357/oh-my-pi",
+      "commit": "b2cb22084236f11613b63ad2ebd3f7970129f18a",
+      "license": "MIT",
+      "checkout": "untracked/harness-research/oh-my-pi"
+    },
+    {
+      "id": "deepseek-harness",
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "license": "MIT",
+      "checkout": "untracked/harness-research/deepseek-harness"
+    }
+  ],
+  "verification": "Source inspection only; no upstream install scripts, plugins, builds or live model requests executed."
+}

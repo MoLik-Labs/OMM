@@ -772,3 +772,16 @@ New Render blueprints generate both independently; existing deployments need an
 explicit environment update. This credential can read all coding sessions and
 status metadata, not a single device/session. See
 [setup and security limitations](docs/ohmymolik/read-only-access.md).
+
+### Harness research credits
+
+Pinned source-only research checkouts now cover
+[OpenCode](https://github.com/anomalyco/opencode),
+[Oh My Pi](https://github.com/can1357/oh-my-pi) (Pi / Mario Zechner,
+Can Bölük and Stencil Labs), and
+[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DeepSeek AI).
+All three inspected revisions carry MIT licenses. See the
+[Vietnamese research notes, exact pins and local-first OpenCode profile](docs/ohmymolik/harness-research/README.vi.md).
+Cloning/source review does not establish a working OMM browser adapter or
+unlimited provider usage; local inference avoids cloud API quotas, not hardware
+or context limits. No quota-evasion or identity-rotation workflow is included.
