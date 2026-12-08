@@ -145,3 +145,24 @@ def test_failure_context_survives_replacement_and_group_lookup_without_aliasing(
     assert str(original) == "cut" and str(changed) == "upstream cut"
     with pytest.raises(FrozenInstanceError):
         changed.stream_context = None
+
+
+def test_failure_subclasses_preserve_safety_context_when_replaced_with_deadline() -> (
+    None
+):
+    from oh_my_molik.core.chat_completions.tool_calls import (
+        AmbiguousToolCallIdentityError,
+    )
+    from oh_my_molik.core.tool_call_buffer import ToolBufferLimitError
+
+    for original in (
+        AmbiguousToolCallIdentityError("unsafe call identity"),
+        ToolBufferLimitError(),
+    ):
+        changed = replace(original, message="sanitized", retry_not_before=1234.5)
+        assert type(changed) is type(original)
+        assert changed.stream_context is original.stream_context
+        assert changed.retry_not_before == 1234.5
+        assert changed.message == "sanitized"
+        assert changed.status_code == 502
+        assert changed.retryable is False

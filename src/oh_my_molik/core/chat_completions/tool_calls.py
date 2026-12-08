@@ -33,6 +33,7 @@ class AmbiguousToolCallIdentityError(ExecutionFailure):
         status_code: int = 502,
         retryable: bool = False,
         stream_context: StreamFailureContext | None = None,
+        retry_not_before: float | None = None,
     ) -> None:
         super().__init__(
             kind,
@@ -43,6 +44,7 @@ class AmbiguousToolCallIdentityError(ExecutionFailure):
             or StreamFailureContext(
                 SourceRecoverySnapshot(unsafe_reason="ambiguous_tool_identity")
             ),
+            retry_not_before=retry_not_before,
         )
 
 
