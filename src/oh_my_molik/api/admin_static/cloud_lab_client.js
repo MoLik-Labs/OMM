@@ -45,6 +45,7 @@ export async function requestJSON(path, {key = '', body, signal, fetcher = fetch
   const controllerSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
   const headers = {Accept: 'application/json'};
   if (path === '/v1/models') headers['X-FCC-Model-View'] = 'responses';
+  if (path === '/v1/chat/completions') headers['X-OMM-Route-Mode'] = 'strict';
   if (key) headers.Authorization = `Bearer ${key}`;
   if (body) headers['Content-Type'] = 'application/json';
   const response = await fetcher(path, {

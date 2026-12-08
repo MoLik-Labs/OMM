@@ -21,6 +21,7 @@ def test_cloud_lab_selects_opencode_and_renders_text_safely(
         )
 
     def completion(route: Route) -> None:
+        assert route.request.headers["x-omm-route-mode"] == "strict"
         payload = object_payload(route.request.post_data_json)
         assert payload["model"] == "wire-oc"
         assert payload["stream"] is False

@@ -1024,6 +1024,7 @@
   function workspacePanel(id) {
     const panel = element("details", undefined, "code-workspace");
     panel.id = "codeWorkspace";
+    panel.dataset.sessionId = id;
     panel.append(element("summary", "[ Workspace / files + editor ]"));
     const navigation = element("form", undefined, "code-workspace-nav");
     const pathInput = element("input");
@@ -1271,6 +1272,11 @@
   }
 
   function shell() {
+    // Epoch reconciliation can rebuild this shell while a directory request is
+    // pending. Preserve disclosure only for the same session; reload its data.
+    const previousWorkspace = root.querySelector("#codeWorkspace");
+    const reopenWorkspace =
+      previousWorkspace?.dataset.sessionId === selected && previousWorkspace.open;
     clearActivity();
     dismissDialog();
     root.replaceChildren();
@@ -1516,7 +1522,9 @@
       const frame = UI.shell(header, message, transcript, composer);
       frame.classList.add("code-workbench");
       root.append(frame);
-      transcript.before(workspacePanel(id));
+      const workspace = workspacePanel(id);
+      transcript.before(workspace);
+      if (reopenWorkspace) workspace.open = true;
       UI.resizeComposer(composer.querySelector("textarea"));
     } else {
       const create = button("New code session", newSession, "primary-button");

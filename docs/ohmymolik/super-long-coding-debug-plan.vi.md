@@ -419,3 +419,19 @@ flows và raw upstream hint trước deadline selection. SSE sau commit không �
 Bằng chứng local: 6 helper tests đạt, targeted pyrefly 0 diagnostics, Ruff sạch.
 Đã thêm provider/API tests, chưa coi chúng pass trước khi CI chạy. DBG-01 Windows
 editor vẫn unresolved; không sửa mù hoặc skip test để che timeout.
+
+
+## 22. Execution update — strict routing và editor regression
+
+- CLD-04: implement per-request Chat `X-OMM-Route-Mode` với configured default và
+  strict opt-in. Application router bỏ model fallback list cho request strict,
+  không mutate shared settings. Preview gửi strict; API khác giữ behavior hiện có.
+  Tests mới cover router policy/default isolation, API propagation và invalid mode.
+- DBG-01: tái hiện một cause cụ thể bằng Chromium source UI thật, mocked feed/API:
+  epoch resync remount shell làm details panel đóng, khiến file button biến mất.
+  Regression local red→green sau khi giữ open state cho đúng session và reload
+  listing; kiểm tra không carry open state sang session khác. E2E test mới đã thêm.
+- Chưa kết luận timeout Windows CI lịch sử là duy nhất do cause này. Chờ platform
+  integration; không tăng timeout, không skip test và không nới path permissions.
+- Local checks: 10 Node tests, Chromium epoch regression, Ruff và targeted pyrefly.
+  Full Python 3.14 API/application tests chưa chạy trong sandbox.

@@ -65,3 +65,10 @@ test('HTTP errors expose safe status/reset metadata, not the upstream body',asyn
     return true;
   });
 });
+test('preview inference explicitly requests strict server routing',async()=>{
+  let headers;
+  await requestJSON('/v1/chat/completions',{body:{model:'wire-id'},fetcher:async(url,options)=>{
+    headers=options.headers; return new Response('{}');
+  }});
+  assert.equal(headers['X-OMM-Route-Mode'],'strict');
+});

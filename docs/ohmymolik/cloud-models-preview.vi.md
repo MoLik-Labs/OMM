@@ -36,9 +36,11 @@ Nếu catalog rỗng, chưa cấu hình hoặc upstream lỗi, UI báo lỗi tha
 
 ## Giới hạn và bảo mật
 
-- Không retry/rotation hoặc fallback do client khởi tạo. **Fallback phía server
-  OMM vẫn áp dụng**; kiểm tra cấu hình đó nếu cần giữ đúng provider/model hoặc
-  bảo đảm không fallback tới model local/paid. Chưa có strict-routing override.
+- Không retry/rotation hoặc fallback do client khởi tạo. Cloud Preview gửi `X-OMM-Route-Mode: strict` cho Chat Completions. Backend cùng
+  revision loại configured model fallbacks của OMM khỏi route cho request này,
+  không thay đổi settings toàn cục. Không bảo đảm chính sách routing nội bộ của
+  upstream, pricing hoặc entitlement; dùng backend cũ/bên thứ ba có thể không hỗ
+  trợ header. Client khác không gửi header vẫn dùng cấu hình fallback hiện có.
 - Chỉ lọc các provider local chuẩn `ollama`, `llamacpp`, `lmstudio` theo provider
   ref. Custom provider có thể trỏ tới bất kỳ backend nào; tên provider không xác
   minh vị trí xử lý dữ liệu.
@@ -117,3 +119,21 @@ Local: 6 isolated deadline-helper tests đạt trên Python 3.11; Ruff và targe
 pyrefly sạch. Thêm provider finalization tests, core shape assertions và API
 contracts cho Messages/Responses/Chat có/không hint; runtime tests cần CI 3.14,
 chưa chạy local. Không có live provider request hoặc quota claim trong increment.
+
+
+## Increment: strict Chat routing và workspace remount regression
+
+- `POST /v1/chat/completions` nhận `X-OMM-Route-Mode: configured|strict`; default
+  configured để giữ compatibility. Giá trị không hợp lệ bị validation từ chối.
+- Strict chỉ loại model fallbacks tại application router cho request đó. Không
+  tắt recovery cùng model, thay credential, tăng quota hoặc áp dụng cho API khác.
+- Thêm unit router và API contract tests cho default/configured/strict/invalid;
+  full runtime tests chờ CI 3.14, chưa gọi provider thật.
+- Node client suite hiện 10 tests đạt; preview E2E kiểm tra strict header.
+
+Một lỗi workspace được tái hiện với source UI thật + API/EventSource mock trong
+Chromium: epoch thay đổi làm shell dựng lại, mất trạng thái open của details và
+file button không còn hiển thị. Sửa giữ disclosure cho cùng session ID, tải lại
+listing mới; không giữ file snapshot cũ và không lan trạng thái sang session khác.
+Reproducer local đã fail trước và pass sau fix. Có E2E epoch regression mới.
+Chưa đủ bằng chứng để khẳng định mọi timeout Windows lịch sử đã hết; cần CI Windows.

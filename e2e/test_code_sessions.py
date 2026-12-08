@@ -1795,8 +1795,10 @@ def control_feed(page: Page):
         addEventListener(type, listener, ...options) {
           return super.addEventListener(type, event => {
             if (this.isCode && window.dropCodeEvents?.includes(type)) return;
-            if (this.isCode && type === 'feed.ready')
+            if (this.isCode && type === 'feed.ready') {
+              window.lastCodeReady = JSON.parse(event.data);
               window.replayCodeReady = () => listener(event);
+            }
             listener(event);
             if (this.isCode && type === 'run.updated')
               window.lastCodeRun = JSON.parse(event.data).run;
@@ -2397,3 +2399,25 @@ def test_workspace_editor_saves_restores_draft_and_rejects_external_changes(
     page.set_viewport_size({"width": 390, "height": 844})
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     page.screenshot(path="test-results/workspace-editor-mobile.png", full_page=True)
+
+
+def test_workspace_open_state_survives_epoch_resynchronization(
+    page: Page, admin_base_url: str, tmp_path: Path
+) -> None:
+    control_feed(page)
+    (tmp_path / "hello.py").write_text("print(1)\n", encoding="utf-8")
+    create_session(page, admin_base_url, tmp_path)
+    workspace = page.locator("#codeWorkspace")
+    workspace.locator(":scope > summary").click()
+    expect(
+        workspace.get_by_role("button", name="[FILE] hello.py", exact=True)
+    ).to_be_visible()
+    # A fresh server epoch rebuilds the shell; UI disclosure must not be lost.
+    page.evaluate("""() => {
+      const data = {...window.lastCodeReady, epoch: 'workspace-epoch-regression'};
+      window.codeFeed.dispatchEvent(new MessageEvent('feed.ready', {data: JSON.stringify(data)}));
+    }""")
+    expect(workspace).to_have_attribute("open", "")
+    expect(
+        workspace.get_by_role("button", name="[FILE] hello.py", exact=True)
+    ).to_be_visible()
