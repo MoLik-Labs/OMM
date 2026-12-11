@@ -82,7 +82,7 @@ def test_invalid_document_is_never_overwritten(tmp_path: Path, source: str) -> N
 
 def test_conflict_does_not_claim_an_unmarked_group(tmp_path: Path) -> None:
     path = tmp_path / "models.json"
-    source = '[{"name":"Free Claude Code","vendor":"customendpoint"}]'
+    source = '[{"name":"Oh My Molik","vendor":"customendpoint"}]'
     path.write_text(source)
     with pytest.raises(ValueError):
         vscode.configure(path, URL, "secret", (MODEL,))
@@ -315,3 +315,18 @@ def test_unchanged_permission_repair_failure_is_not_reported_as_success(
     with pytest.raises(PermissionError, match="permission repair"):
         vscode.configure(path, URL, "secret", (MODEL,))
     assert path.read_bytes() == before
+
+
+def test_managed_legacy_display_name_migrates_without_changing_identity(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "models.json"
+    vscode.configure(path, URL, "secret", (MODEL,))
+    groups = object_array(load_json_value(path.read_text()))
+    groups[0]["name"] = "Free Claude Code"
+    path.write_text(json.dumps(groups))
+    assert vscode.configure(path, URL, "secret", (MODEL,))
+    migrated = object_array(load_json_value(path.read_text()))
+    assert len(migrated) == 1
+    assert migrated[0]["name"] == "Oh My Molik"
+    assert vscode.status(path)["connected"]

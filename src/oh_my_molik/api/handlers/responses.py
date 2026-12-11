@@ -165,6 +165,7 @@ class ResponsesHandler:
             error=failure,
         )
         return terminal_execution_error_response(
+            failure=failure,
             status_code=failure.status_code,
             content=openai_failure_payload(failure),
         )

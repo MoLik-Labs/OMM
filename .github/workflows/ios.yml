@@ -1,0 +1,54 @@
+name: iOS thin client
+
+on:
+  pull_request:
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  push:
+    branches: [main]
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-client-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Toolchain information
+        run: |
+          xcodebuild -version
+          swift --version
+      - name: Core security and decoding tests
+        shell: bash
+        run: swift test --package-path ios/Core 2>&1 | tee "$RUNNER_TEMP/omm-ios-core.log"
+      - name: Build simulator app without signing secrets
+        shell: bash
+        run: >-
+          xcodebuild -project ios/OhMyMolik.xcodeproj
+          -scheme OhMyMolik -configuration Debug
+          -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
+          -derivedDataPath "$RUNNER_TEMP/omm-ios-simulator"
+          CODE_SIGNING_ALLOWED=NO build 2>&1 | tee "$RUNNER_TEMP/omm-ios-build.log"
+      - name: Annotate bounded compiler diagnostics
+        if: failure()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          messages = []
+          for name in ("omm-ios-core.log", "omm-ios-build.log"):
+              path = Path(os.environ["RUNNER_TEMP"]) / name
+              if path.exists():
+                  messages.extend(line[:1500] for line in path.read_text(errors="replace").splitlines() if "error:" in line.lower())
+          for line in messages[:8]:
+              escaped = line.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+              print(f"::error::{escaped}")
+          PY

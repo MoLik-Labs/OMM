@@ -1,4 +1,4 @@
-"""Lightweight entry points for installed Free Claude Code commands."""
+"""Lightweight entry points for installed Oh My Molik commands."""
 
 import sys
 from collections.abc import Sequence

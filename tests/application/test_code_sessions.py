@@ -2681,3 +2681,42 @@ async def test_cancelled_close_waiter_does_not_cancel_owned_shutdown(
         release.set()
         await service.close()
         await close_code_database(service)
+
+
+@pytest.mark.asyncio
+async def test_engine_registry_routes_each_session_to_its_own_factory(
+    database_factory: DatabaseFactory,
+    tmp_path: Path,
+) -> None:
+    codex, hermes = FakeHarness(), FakeHarness()
+    service = CodeService(
+        SQLiteCodeStore(
+            database_factory(tmp_path / "engines.db", tmp_path / "engines.lock")
+        ),
+        codex,
+        engines={"hermes": hermes},
+    )
+    await service.start()
+    try:
+        session = await service.create_session(new_id(), str(tmp_path), "hermes")
+        assert session.harness == "hermes"
+        assert any(entry["id"] == "hermes" for entry in service.browser_harnesses())
+        await service.send(
+            session.id,
+            new_id(),
+            session.revision,
+            "hello",
+            expected_epoch=service.epoch,
+        )
+        await asyncio.wait_for(hermes.wait_inputs(1), 5)
+        assert len(hermes.connections) == 1
+        assert codex.connections == []
+        await hermes.connections[0].finish("turn-1")
+        await asyncio.wait_for(service.wait_idle(session.id), 5)
+        saved = await service.get_detail(session.id)
+        assert saved.session.harness == "hermes"
+        with pytest.raises(CodeValidationError):
+            await service.create_session(new_id(), str(tmp_path), "unregistered")
+    finally:
+        await service.close()
+        await close_code_database(service)

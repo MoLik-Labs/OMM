@@ -1,6 +1,7 @@
-"""Implementations for installed Free Claude Code commands."""
+"""Implementations for installed Oh My Molik commands."""
 
 import errno
+import os
 import socket
 import threading
 import time
@@ -13,6 +14,7 @@ from urllib.request import Request
 
 from loguru import logger
 
+from oh_my_molik.application.admin_credentials import validate_admin_token
 from oh_my_molik.cli.local_http import open_local_request
 from oh_my_molik.cli.process_registry import kill_all_best_effort
 from oh_my_molik.config.loader import (
@@ -414,7 +416,12 @@ def _external_fcc_status(
 ) -> dict[str, Any] | None:
     """Return the status payload an FCC instance reports on this port, or None for other servers."""
     url = f"{local_proxy_root_url(settings)}/admin/api/status"
-    with open_local_request(Request(url), timeout=timeout) as response:
+    request = Request(url)
+    admin_token = os.environ.get("OMM_ADMIN_TOKEN")
+    validate_admin_token(admin_token)
+    if admin_token is not None:
+        request.add_unredirected_header("Authorization", f"Bearer {admin_token}")
+    with open_local_request(request, timeout=timeout) as response:
         payload = load_json_value(response.read().decode("utf-8"))
     if not isinstance(payload, dict) or not (
         isinstance(payload.get("instance_id"), str)

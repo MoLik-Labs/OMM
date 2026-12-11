@@ -13,6 +13,7 @@ from loguru import logger
 from pydantic_core import ErrorDetails
 from starlette.exceptions import HTTPException
 
+from oh_my_molik.application.admin_credentials import validate_admin_token
 from oh_my_molik.application.code_sessions import (
     CodeConflictError,
     CodeError,
@@ -34,6 +35,7 @@ from oh_my_molik.core.trace import (
 )
 from oh_my_molik.core.version import package_version
 
+from .admin_access import AdminAccessMiddleware
 from .admin_cache import AdminNoStoreMiddleware, attach_admin_no_store
 from .admin_routes import router as admin_router
 from .code_sessions_routes import router as code_router
@@ -56,10 +58,25 @@ def _public_http_error_message(detail: object) -> str:
     return str(detail)
 
 
-def create_app(services: ApiServices) -> FastAPI:
+def create_app(
+    services: ApiServices,
+    *,
+    admin_token: str | None = None,
+    read_token: str | None = None,
+) -> FastAPI:
     """Create the HTTP adapter around explicitly supplied runtime services."""
+    validate_admin_token(admin_token)
+    validate_admin_token(read_token)
+    if read_token is not None and (admin_token is None or admin_token == read_token):
+        raise ValueError(
+            "Read-only access requires a distinct protected Admin credential"
+        )
     app = FastAPI(title="Oh My Molik Gateway", version=package_version())
     app.state.services = services
+    if admin_token is not None:
+        app.add_middleware(
+            AdminAccessMiddleware, token=admin_token, read_token=read_token
+        )
     app.add_middleware(AdminNoStoreMiddleware)
     app.add_middleware(ClientRequestLifetimeMiddleware)
     app.add_middleware(RequestOutcomeMiddleware)

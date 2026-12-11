@@ -9,6 +9,7 @@ import httpx
 import httpx2
 import pytest
 
+from oh_my_molik.api import response_streams
 from oh_my_molik.config.model_refs import ModelFallback
 from oh_my_molik.core.anthropic.stream_contracts import parse_sse_text
 from oh_my_molik.providers import admission, failure_reporting
@@ -34,6 +35,7 @@ def cooldown_clock(monkeypatch: pytest.MonkeyPatch):
     monotonic_time = SimpleNamespace(monotonic=lambda: clock.now)
     monkeypatch.setattr(admission, "time", monotonic_time)
     monkeypatch.setattr(failure_reporting, "time", monotonic_time)
+    monkeypatch.setattr(response_streams, "time", monotonic_time)
     return clock
 
 
@@ -78,7 +80,7 @@ async def test_cooldown_reports_remaining_time_for_initial_and_later_requests(
             response = await asyncio.wait_for(client.post(path, json=body), timeout=2)
             assert response.status_code == 429, response.text
             assert response.headers["x-should-retry"] == "false"
-            assert "retry-after" not in response.headers
+            assert int(response.headers["retry-after"]) == remaining
             error = response_object(response)["error"]
             assert object_payload(error).get(
                 "status" if wire == "gemini" else "type"

@@ -98,7 +98,7 @@ def test_search_and_language_navigation(page: Page, docs_url: str) -> None:
     assert regions.count() == page.locator("main table").count() > 0
     search.fill("PROVIDER_MAX_CONCURRENCY")
     expect(
-        page.get_by_role("link", name="FCC field guide", exact=False).first
+        page.get_by_role("link", name="Oh My Molik field guide", exact=False).first
     ).to_be_visible(timeout=10000)
 
 

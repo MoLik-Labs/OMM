@@ -1,6 +1,7 @@
 """FastAPI streaming response wrappers for public API wire formats."""
 
 import asyncio
+import time
 from collections.abc import (
     AsyncIterator,
     Awaitable,
@@ -15,6 +16,7 @@ from starlette.background import BackgroundTask
 from starlette.responses import ContentStream
 from starlette.types import Receive, Scope, Send
 
+from oh_my_molik.application.retry_hints import retry_after_value
 from oh_my_molik.core.anthropic import anthropic_error_type_for_failure
 from oh_my_molik.core.anthropic.streaming import (
     ANTHROPIC_SSE_RESPONSE_HEADERS,
@@ -24,7 +26,7 @@ from oh_my_molik.core.anthropic.streaming import (
 from oh_my_molik.core.async_iterators import try_close_async_iterator
 from oh_my_molik.core.chat_completions.response import chat_frame
 from oh_my_molik.core.diagnostics import safe_exception_message
-from oh_my_molik.core.failures import find_execution_failure
+from oh_my_molik.core.failures import ExecutionFailure, find_execution_failure
 from oh_my_molik.core.gemini import gemini_error_payload
 from oh_my_molik.core.gemini.response import gemini_frame
 from oh_my_molik.core.json_types import JsonObject
@@ -192,14 +194,15 @@ async def bind_response_lifetime(
 
 
 def terminal_execution_error_response(
-    *, status_code: int, content: JsonObject
+    *, status_code: int, content: JsonObject, failure: ExecutionFailure | None = None
 ) -> JSONResponse:
-    """Return a final provider-execution error without enabling client retries."""
-    return JSONResponse(
-        status_code=status_code,
-        content=content,
-        headers=dict(TERMINAL_EXECUTION_ERROR_HEADERS),
-    )
+    """Keep replay disabled; an optional reset hint is for a future manual request."""
+    headers = dict(TERMINAL_EXECUTION_ERROR_HEADERS)
+    if failure is not None:
+        hint = retry_after_value(failure.retry_not_before, now=time.monotonic())
+        if hint is not None:
+            headers["Retry-After"] = hint
+    return JSONResponse(status_code=status_code, content=content, headers=headers)
 
 
 def trace_terminal_execution_error(

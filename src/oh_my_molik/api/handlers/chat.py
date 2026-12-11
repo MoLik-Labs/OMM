@@ -41,11 +41,12 @@ class ChatHandler:
         provider_resolver: ProviderResolver,
         *,
         generation_id: int | None = None,
+        allow_fallbacks: bool = True,
         request_headers: Mapping[str, str] | None = None,
         model_info_lookup: ModelInfoLookup | None = None,
     ) -> None:
         self._settings = settings
-        self._router = ModelRouter(settings)
+        self._router = ModelRouter(settings, allow_fallbacks=allow_fallbacks)
         self._executor = ProviderExecutor(
             provider_resolver,
             generation_id=generation_id,
@@ -109,6 +110,7 @@ class ChatHandler:
             error=error,
         )
         return terminal_execution_error_response(
+            failure=failure,
             status_code=status,
             content=openai_error_payload(
                 message=safe_exception_message(failure or error), error_type=kind

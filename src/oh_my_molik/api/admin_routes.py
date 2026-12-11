@@ -50,6 +50,9 @@ _ADMIN_ASSET_FILENAMES = frozenset(
     {
         "admin.css",
         "admin.js",
+        "cloud_lab.css",
+        "cloud_lab.js",
+        "cloud_lab_client.js",
         "form_controls.js",
         "app-icon.svg",
         "code_sessions.css",
@@ -113,6 +116,14 @@ def admin_page_response() -> HTMLResponse:
 @router.get("/admin/integrations", include_in_schema=False)
 def admin_page():
     return admin_page_response()
+
+
+@router.get("/admin/cloud-lab", include_in_schema=False)
+def cloud_lab_page() -> HTMLResponse:
+    template = _asset_path("cloud_lab.html").read_text(encoding="utf-8")
+    return HTMLResponse(
+        template.replace(_ADMIN_ASSET_VERSION_PLACEHOLDER, package_version())
+    )
 
 
 @router.get("/admin/assets/{version}/{filename:path}", include_in_schema=False)

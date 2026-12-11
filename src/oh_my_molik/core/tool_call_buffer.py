@@ -20,6 +20,7 @@ class ToolBufferLimitError(ExecutionFailure):
         message: str = "Buffered response exceeded the pending output limit.",
         retryable: bool = False,
         stream_context: StreamFailureContext | None = None,
+        retry_not_before: float | None = None,
     ) -> None:
         super().__init__(
             kind,
@@ -30,6 +31,7 @@ class ToolBufferLimitError(ExecutionFailure):
             or StreamFailureContext(
                 SourceRecoverySnapshot(unsafe_reason="pending_output_limit")
             ),
+            retry_not_before=retry_not_before,
         )
 
 

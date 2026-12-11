@@ -269,7 +269,7 @@ def test_admin_page_uses_installed_version(
     response = _local_client(create_test_app()).get("/admin")
 
     assert response.status_code == 200
-    assert "<p>Server Control · v9.8.7</p>" in response.text
+    assert "<p>Harness Control · v9.8.7</p>" in response.text
     assert 'href="https://github.com/MoLik-Labs/OMM"' in response.text
     assert 'target="_blank"' in response.text
     assert 'rel="noopener noreferrer"' in response.text
@@ -2699,3 +2699,70 @@ def test_admin_launch_url_uses_loopback_for_wildcard_host() -> None:
     settings = Settings.model_construct(host="0.0.0.0", port=8082)
 
     assert local_admin_url(settings) == "http://127.0.0.1:8082/admin"
+
+
+def test_explicit_admin_guard_protects_status_config_and_code_routes() -> None:
+    from oh_my_molik.api.app import create_app
+
+    app = create_test_app()
+    token = "test-only-" + "b" * 40
+    guarded = create_app(app_services(app), admin_token=token)
+    with TestClient(guarded, base_url="https://omm.test") as secured:
+        for path in (
+            "/admin",
+            "/admin/api/status",
+            "/admin/api/config",
+            "/admin/api/code/bootstrap",
+        ):
+            assert secured.get(path).status_code == 401
+        assert secured.get("/health").status_code == 200
+        response = secured.get("/admin/api/status", auth=("omm", token))
+        assert response.status_code == 200
+        assert response.headers["cache-control"] == "no-store"
+        assert (
+            secured.post(
+                "/admin/api/code/sessions",
+                auth=("omm", token),
+                headers={"Origin": "https://evil.test"},
+                json={},
+            ).status_code
+            == 403
+        )
+
+
+def test_read_credential_cannot_reach_config_or_mutate_real_app() -> None:
+    from oh_my_molik.api.app import create_app
+
+    app = create_test_app()
+    reader = "test-reader-" + "r" * 40
+    guarded = create_app(
+        app_services(app), admin_token="test-admin-" + "a" * 40, read_token=reader
+    )
+    with TestClient(guarded, base_url="https://omm.test") as secured:
+        headers = {"Authorization": f"Bearer {reader}"}
+        assert secured.get("/admin/api/status", headers=headers).status_code == 200
+        assert secured.get("/admin/api/config", headers=headers).status_code == 403
+        assert (
+            secured.post(
+                "/admin/api/code/sessions", headers=headers, json={}
+            ).status_code
+            == 403
+        )
+        assert secured.get("/admin/api/code/events", headers=headers).status_code == 403
+
+
+def test_cloud_lab_page_and_versioned_assets() -> None:
+    client = _local_client(create_test_app())
+    page = client.get("/admin/cloud-lab")
+    assert page.status_code == 200
+    assert "Cloud Models Preview" in page.text
+    assert "__FCC_VERSION__" not in page.text
+    assert page.headers["cache-control"] == "no-store"
+    for name in ("cloud_lab.css", "cloud_lab.js", "cloud_lab_client.js"):
+        assert (
+            client.get(f"/admin/assets/{package_version()}/{name}").status_code == 200
+        )
+    assert (
+        client.get(f"/admin/assets/{package_version()}/cloud_lab.html").status_code
+        == 404
+    )

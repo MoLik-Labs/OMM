@@ -1795,8 +1795,10 @@ def control_feed(page: Page):
         addEventListener(type, listener, ...options) {
           return super.addEventListener(type, event => {
             if (this.isCode && window.dropCodeEvents?.includes(type)) return;
-            if (this.isCode && type === 'feed.ready')
+            if (this.isCode && type === 'feed.ready') {
+              window.lastCodeReady = JSON.parse(event.data);
               window.replayCodeReady = () => listener(event);
+            }
             listener(event);
             if (this.isCode && type === 'run.updated')
               window.lastCodeRun = JSON.parse(event.data).run;
@@ -2294,3 +2296,236 @@ def test_code_composer_fits_viewport_and_preserves_focus(
         + visible_bounds(page.locator("#codeComposer"))["height"]
         <= height
     )
+
+
+def test_harness_directory_distinguishes_cli_from_browser_execution(
+    page: Page, admin_base_url: str, code_control: CodeControl
+):
+    page.goto(f"{admin_base_url}/admin/code")
+    directory = page.locator("#codeHarnessCatalog")
+    directory.locator("summary").click()
+    picker = page.get_by_role("combobox", name="Explore a harness", exact=True)
+    expect(picker.locator("option")).to_have_count(11)
+    picker.select_option("claude")
+    expect(directory).to_contain_text("browser session adapter is not implemented")
+    expect(directory.locator("code")).to_have_text("fcc-claude")
+    expect(directory).to_contain_text("Installation is not checked")
+    page.get_by_role("button", name="New code session", exact=True).click()
+    expect(
+        page.get_by_role("combobox", name="Harness", exact=True).locator("option")
+    ).to_have_count(1)
+    expect(page.get_by_role("dialog")).to_contain_text("not a folder on your device")
+    assert code_control.harness.connections == []
+
+
+def test_new_conversation_same_folder_preserves_original_draft(
+    page: Page, admin_base_url: str, tmp_path: Path, code_control: CodeControl
+):
+    original = create_session(page, admin_base_url, tmp_path)
+    page.get_by_role("textbox", name="Message", exact=True).fill("Keep this draft")
+    page.get_by_role("button", name="New session · same folder", exact=True).click()
+    expect(page.get_by_role("textbox", name="Folder", exact=True)).to_have_value(
+        str(tmp_path)
+    )
+    expect(page.get_by_role("dialog")).to_contain_text("share files")
+    page.get_by_role("button", name="Create session", exact=True).click()
+    expect(page).not_to_have_url(original)
+    expect(page.get_by_role("textbox", name="Message", exact=True)).to_have_value("")
+    page.goto(original)
+    expect(page.get_by_role("textbox", name="Message", exact=True)).to_have_value(
+        "Keep this draft"
+    )
+    assert code_control.harness.connections == []
+
+
+def test_browser_files_are_saved_in_workspace_and_added_to_draft(
+    page: Page, admin_base_url: str, tmp_path: Path
+):
+    create_session(page, admin_base_url, tmp_path)
+    composer = page.get_by_role("textbox", name="Message", exact=True)
+    composer.fill("Please inspect these files")
+    page.locator('input[type="file"]').set_input_files(
+        [
+            {
+                "name": "alpha.py",
+                "mimeType": "text/x-python",
+                "buffer": b"print('alpha')\n",
+            },
+            {"name": "beta.txt", "mimeType": "text/plain", "buffer": b"beta contents"},
+        ]
+    )
+    expect(page.get_by_text("Added beta.txt to workspace.", exact=True)).to_be_visible()
+    draft = composer.input_value()
+    assert draft.startswith("Please inspect these files\nFile: omm-upload-")
+    assert "alpha.py" in draft and "beta.txt" in draft
+    alpha = list(tmp_path.glob("omm-upload-*/alpha.py"))
+    beta = list(tmp_path.glob("omm-upload-*/beta.txt"))
+    assert len(alpha) == len(beta) == 1
+    assert alpha[0].read_bytes() == b"print('alpha')\n"
+    assert beta[0].read_bytes() == b"beta contents"
+    page.reload()
+    expect(composer).to_have_value(draft)
+
+
+def test_workspace_editor_saves_restores_draft_and_rejects_external_changes(
+    page: Page, admin_base_url: str, tmp_path: Path
+):
+    target = tmp_path / "hello.py"
+    target.write_bytes(b"print(1)\r\n")
+    create_session(page, admin_base_url, tmp_path)
+    workspace = page.locator("#codeWorkspace")
+    if not workspace.evaluate("node => node.open"):
+        workspace.locator(":scope > summary").click()
+    workspace.get_by_role("button", name="[FILE] hello.py", exact=True).click()
+    editor = workspace.get_by_role("textbox", name="File contents", exact=True)
+    expect(editor).to_have_value("print(1)\n")
+    editor.fill("print(2)\n")
+    page.reload()
+    if not workspace.evaluate("node => node.open"):
+        workspace.locator(":scope > summary").click()
+    workspace.get_by_role("button", name="[FILE] hello.py", exact=True).click()
+    expect(editor).to_have_value("print(2)\n")
+    workspace.get_by_role("button", name="Save file", exact=True).click()
+    expect(workspace.get_by_text("Saved on the server.", exact=True)).to_be_visible()
+    assert target.read_bytes() == b"print(2)\r\n"
+    target.write_text("external change", encoding="utf-8")
+    editor.fill("my unsaved work")
+    workspace.get_by_role("button", name="Save file", exact=True).click()
+    expect(workspace).to_contain_text("File changed on the server")
+    expect(editor).to_have_value("my unsaved work")
+    assert target.read_text() == "external change"
+    workspace.get_by_role(
+        "button", name="Review latest server / keep edits", exact=True
+    ).click()
+    expect(workspace.locator(".code-workspace-original")).to_have_text(
+        "external change"
+    )
+    expect(editor).to_have_value("my unsaved work")
+    accept = workspace.get_by_role(
+        "button", name="Accept compared revision / keep edits", exact=True
+    )
+    expect(accept).to_be_enabled()
+    page.once("dialog", lambda dialog: dialog.accept())
+    accept.click()
+    # Accepting is not a write and does not replace editor text.
+    expect(accept).to_be_disabled()
+    expect(editor).to_have_value("my unsaved work")
+    assert target.read_text() == "external change"
+    target.write_text("changed again", encoding="utf-8")
+    workspace.get_by_role("button", name="Save file", exact=True).click()
+    expect(workspace).to_contain_text("File changed on the server")
+    expect(editor).to_have_value("my unsaved work")
+    workspace.get_by_role(
+        "button", name="Review latest server / keep edits", exact=True
+    ).click()
+    expect(workspace.locator(".code-workspace-original")).to_have_text("changed again")
+    page.once("dialog", lambda dialog: dialog.accept())
+    accept.click()
+    workspace.get_by_role("button", name="Save file", exact=True).click()
+    expect(workspace.get_by_text("Saved on the server.", exact=True)).to_be_visible()
+    assert target.read_text(encoding="utf-8") == "my unsaved work"
+    page.set_viewport_size({"width": 1440, "height": 1000})
+    page.screenshot(path="test-results/workspace-editor-desktop.png", full_page=True)
+    page.set_viewport_size({"width": 390, "height": 844})
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    page.screenshot(path="test-results/workspace-editor-mobile.png", full_page=True)
+
+
+def test_workspace_open_state_survives_epoch_resynchronization(
+    page: Page, admin_base_url: str, tmp_path: Path
+) -> None:
+    control_feed(page)
+    (tmp_path / "hello.py").write_text("print(1)\n", encoding="utf-8")
+    create_session(page, admin_base_url, tmp_path)
+    workspace = page.locator("#codeWorkspace")
+    workspace.locator(":scope > summary").click()
+    expect(
+        workspace.get_by_role("button", name="[FILE] hello.py", exact=True)
+    ).to_be_visible()
+    # A fresh server epoch rebuilds the shell; UI disclosure must not be lost.
+    page.evaluate("""() => {
+      const data = {...window.lastCodeReady, epoch: 'workspace-epoch-regression'};
+      window.codeFeed.dispatchEvent(new MessageEvent('feed.ready', {data: JSON.stringify(data)}));
+    }""")
+    expect(workspace).to_have_attribute("open", "")
+    expect(
+        workspace.get_by_role("button", name="[FILE] hello.py", exact=True)
+    ).to_be_visible()
+
+
+def test_harness_directory_stays_open_after_epoch_resynchronization(
+    page: Page, admin_base_url: str
+) -> None:
+    control_feed(page)
+    page.goto(f"{admin_base_url}/admin/code")
+    directory = page.locator("#codeHarnessCatalog")
+    directory.locator(":scope > summary").click()
+    picker = page.get_by_role("combobox", name="Explore a harness", exact=True)
+    expect(picker).to_be_visible()
+    page.evaluate("""() => {
+      const data = {...window.lastCodeReady, epoch: 'directory-epoch-regression'};
+      window.codeFeed.dispatchEvent(new MessageEvent('feed.ready', {data: JSON.stringify(data)}));
+    }""")
+    expect(directory).to_have_attribute("open", "")
+    expect(picker).to_be_visible()
+    picker.select_option("claude")
+    expect(directory.locator("code")).to_have_text("fcc-claude")
+
+
+@pytest.mark.parametrize("action", ["save", "type"])
+def test_pending_file_open_cannot_replace_newer_editor_state(
+    page: Page, admin_base_url: str, tmp_path: Path, action: str
+) -> None:
+    target = tmp_path / "hello.py"
+    target.write_text("original", encoding="utf-8")
+    (tmp_path / "other.py").write_text("other text", encoding="utf-8")
+    create_session(page, admin_base_url, tmp_path)
+    workspace = page.locator("#codeWorkspace")
+    workspace.locator(":scope > summary").click()
+    workspace.get_by_role("button", name="[FILE] hello.py", exact=True).click()
+    editor = workspace.get_by_role("textbox", name="File contents", exact=True)
+    expect(editor).to_have_value("original")
+    editor.fill("my edits")
+    reads: list[Route] = []
+    writes: list[Route] = []
+
+    def delay_file_requests(route: Route) -> None:
+        if route.request.method == "PUT":
+            writes.append(route)
+            page.evaluate("window.workspaceWriteHeld = true")
+        elif "other.py" in route.request.url:
+            reads.append(route)
+            page.evaluate("window.workspaceReadHeld = true")
+        else:
+            route.continue_()
+
+    page.route("**/workspace/file*", delay_file_requests)
+    workspace.get_by_role("button", name="[FILE] other.py", exact=True).click()
+    expect(workspace).to_contain_text("Opening other.py")
+    page.wait_for_function("window.workspaceReadHeld === true")
+    if action == "type":
+        editor.fill("newer unsaved edits")
+        reads[0].fulfill(
+            json={"path": "other.py", "content": "other text", "revision": "other-rev"}
+        )
+        expect(editor).to_have_value("newer unsaved edits")
+        expect(workspace.locator(".code-workspace-editor > code")).to_have_text(
+            "hello.py"
+        )
+        assert target.read_text(encoding="utf-8") == "original"
+        return
+    workspace.get_by_role("button", name="Save file", exact=True).click()
+    expect(workspace).to_contain_text("Saving file")
+    page.wait_for_function("window.workspaceWriteHeld === true")
+    # Both requests have left the browser; deliver the stale read during save.
+    expect(editor).to_be_disabled()
+    assert len(reads) == 1
+    assert len(writes) == 1
+    reads[0].fulfill(
+        json={"path": "other.py", "content": "other text", "revision": "other-rev"}
+    )
+    writes[0].continue_()
+    expect(workspace.get_by_text("Saved on the server.", exact=True)).to_be_visible()
+    expect(editor).to_have_value("my edits")
+    expect(workspace.locator(".code-workspace-editor > code")).to_have_text("hello.py")
+    assert target.read_text(encoding="utf-8") == "my edits"

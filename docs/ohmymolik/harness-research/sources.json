@@ -1,0 +1,62 @@
+{
+  "sources": [
+    {
+      "id": "opencode",
+      "repository": "https://github.com/anomalyco/opencode",
+      "commit": "2b6d482ede3cbae830fe1c53354cff7c58c73eac",
+      "license": "MIT",
+      "checkout": "untracked/harness-research/opencode"
+    },
+    {
+      "id": "oh-my-pi",
+      "repository": "https://github.com/can1357/oh-my-pi",
+      "commit": "b2cb22084236f11613b63ad2ebd3f7970129f18a",
+      "license": "MIT",
+      "checkout": "untracked/harness-research/oh-my-pi"
+    },
+    {
+      "id": "deepseek-harness",
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "license": "MIT",
+      "checkout": "untracked/harness-research/deepseek-harness"
+    }
+  ],
+  "verification": "Source inspection only; no upstream install scripts, plugins, builds or live model requests executed.",
+  "product_direction": {
+    "default": "cloud",
+    "priority": [
+      "opencode",
+      "authorized-freebuff"
+    ],
+    "local_ai": "optional-opt-in-only",
+    "automatic_local_fallback": false
+  },
+  "reviewed_references": [
+    {
+      "repository": "https://github.com/notBlubbll/free-buff-lol",
+      "commit": "be639250ac2dc9d424cf872d0bf9d8177415f491",
+      "status": "static-review-only; no integration; license file not found in root tree"
+    },
+    {
+      "repository": "https://github.com/CodebuffAI/freebuff",
+      "commit": "0fd179c1924a4fff80b88421c7f34b7a22e4c51f",
+      "status": "official README reviewed; no entitlement/API interoperability claim"
+    },
+    {
+      "repository": "https://github.com/ggml-org/llama.cpp",
+      "commit": "e58e016242d9ce64ccd35574422a1fb07a62697e",
+      "status": "build/server documentation reviewed; no build or inference run"
+    },
+    {
+      "repository": "https://github.com/huggingface/huggingface_hub",
+      "commit": "0966dc7101d136e7a0fce36a8b18c538c5e4785a",
+      "status": "download documentation reviewed via GitHub; live Hugging Face catalog not reachable"
+    },
+    {
+      "repository": "https://github.com/decolua/9router",
+      "commit": "1f3117cd4102fa576654301a7d7f7b207361492b",
+      "status": "selected static source review only; no proxy installation, integration or live inference"
+    }
+  ]
+}
