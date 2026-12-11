@@ -513,3 +513,49 @@ Tiếp theo theo thứ tự ưu tiên:
    character count JS là UTF-16 code units, không phải billed token count.
 7. Feature cần service/device/credential chưa có phải ghi blocked rõ, không tạo
    dữ liệu giả để làm giống đã tích hợp hoặc tự tuyên bố “unlimited”.
+
+## Workspace integrity tranche: stale reads và explicit reconcile
+
+### Root cause và thay đổi
+
+CI `48802822950` / `63ceecd5`: pytest aggregate và pyrefly đạt. Playwright
+aggregate đỏ vì hai Windows stop/length export tests dùng `Path.read_text()`
+không chỉ định encoding. File Blob là UTF-8; test giờ đọc UTF-8 tường minh. Chưa
+coi CI mới xanh cho đến khi rerun hoàn tất.
+
+Tái hiện editor race bằng Chromium/source UI và API deferred promises:
+1. Mở A, sửa nội dung A; click mở B nhưng giữ response B lại.
+2. Bấm Save A, giữ write response; trả read B trong lúc write đang chờ.
+3. Trước sửa, textarea chứa B trong khi save result thuộc A — có thể ghi nhầm
+   nội dung ở lần Save sau. Một biến thể trả B sau khi người dùng tiếp tục gõ
+   cũng làm mất nội dung đang thấy trong editor.
+
+Cả save start và input mới đều tăng file request token: response đọc cũ không
+được áp dụng. Hai reproducer fail trước/pass sau. Có E2E delayed-read regression
+parametrized save/type. Đây là chứng cứ source UI/mock, không phải filesystem
+concurrency test đa process hoặc full Python 3.14 local.
+
+### Tính năng reconcile thủ công, không silently overwrite
+
+- `Review latest server / keep edits`: đọc bản mới nhất, mở comparison, không
+  thay textarea và không ghi file.
+- `Accept compared revision / keep edits`: yêu cầu confirm, giữ nguyên editor
+  text, nhận revision đã xem làm base mới. Người dùng tự merge; không tự merge
+  hoặc tự lưu. Cancel confirm không đổi base.
+- Save vẫn gửi expected_revision. Server đổi sau khi compare/accept tiếp tục
+  bị từ chối; người dùng review lại rồi save rõ ràng.
+- Review response tuân theo cùng token/active-session guard; save vô hiệu hóa
+  action review trong khi write đang chờ.
+- Chromium mocked-source xác nhận reject/accept, không implicit write, stale
+  revision rejection, explicit save và mobile không tràn ngang. Mở rộng E2E
+  conflict hiện hữu để chạy lại trên server CI.
+
+### Còn phải làm, không đánh đồng với tranche này
+
+- Draft storage unavailable: trước khi đổi file/session cần guard rõ để không
+  dựa hoàn toàn vào sessionStorage; dirty-state trước reload/navigation.
+- Reconcile hiện là manual compare, chưa phải three-way merge hoặc diff editor.
+- Kiểm tra stale-open khi epoch rebuild/session deletion, reviewer bị ngắt mạng,
+  server đổi newline/BOM/permission và write thất bại sau khi đã commit.
+- Filesystem optimistic concurrency vẫn cần stress đa process; UI token chỉ
+  ngăn stale response trong cùng panel, không thay khóa/atomic-write server.

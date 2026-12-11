@@ -1062,6 +1062,7 @@
       token = 0,
       fileToken = 0;
     let file = null,
+      reviewed = null,
       saving = false;
     const active = () => selected === id && panel.isConnected;
     const draftKey = (path) => `fcc.code.editor.${id}.${path}`;
@@ -1110,6 +1111,8 @@
         } catch {
           /* Draft storage is optional; server reads remain available. */
         }
+        reviewed = null;
+        acceptRevision.disabled = true;
         file = result;
         filename.textContent = result.path;
         original.textContent = result.content;
@@ -1148,7 +1151,11 @@
           saveStatus.textContent = "Text editor limit is 512 KiB per file.";
           return;
         }
+        ++fileToken; // Invalidate any read started before this write.
         saving = true;
+        reviewed = null;
+        acceptRevision.disabled = true;
+        reviewLatest.disabled = true;
         saveFile.disabled = true;
         reloadFile.disabled = true;
         area.disabled = true;
@@ -1181,6 +1188,7 @@
           saving = false;
           saveFile.disabled = false;
           reloadFile.disabled = false;
+          reviewLatest.disabled = false;
           area.disabled = false;
         }
       },
@@ -1189,6 +1197,45 @@
     const reloadFile = button("Reload / discard draft", () => {
       if (file) void openFile(file.path, true);
     });
+    const reviewLatest = button("Review latest server / keep edits", async () => {
+      if (!file || saving) return;
+      const path = file.path;
+      const request = ++fileToken;
+      reviewed = null;
+      acceptRevision.disabled = true;
+      saveStatus.textContent =
+        "Loading latest comparison; your editor text will be kept…";
+      try {
+        const result = await api(
+          `${base}/sessions/${encodeURIComponent(id)}/workspace/file?${new URLSearchParams({ path })}`,
+        );
+        if (!active() || saving || request !== fileToken) return;
+        reviewed = result;
+        original.textContent = result.content;
+        comparison.open = true;
+        acceptRevision.disabled = false;
+        saveStatus.textContent =
+          "Latest server version shown below. Merge any needed changes into your editor, then explicitly accept this compared revision. Nothing has been written.";
+      } catch (error) {
+        if (active() && request === fileToken)
+          saveStatus.textContent = `${error.message} Your editor text has been kept.`;
+      }
+    });
+    const acceptRevision = button("Accept compared revision / keep edits", () => {
+      if (!file || saving || !reviewed || reviewed.path !== file.path) return;
+      if (
+        !window.confirm(
+          "Use the compared server revision as your new save base? Your editor text is kept unchanged. Review and merge server changes yourself before saving. This does not write a file.",
+        )
+      )
+        return;
+      ++fileToken;
+      file = reviewed;
+      reviewed = null;
+      acceptRevision.disabled = true;
+      persistEditor();
+    });
+    acceptRevision.disabled = true;
     const reference = button("Add file to prompt", () => {
       if (!file) return;
       const composer = root.querySelector("#codeComposer");
@@ -1198,9 +1245,18 @@
       composer.dispatchEvent(new Event("input", { bubbles: true }));
       composer.focus();
     });
-    area.addEventListener("input", persistEditor);
+    area.addEventListener("input", () => {
+      ++fileToken; // A delayed navigation must not replace newly typed text.
+      persistEditor();
+    });
     const editorActions = element("div", undefined, "code-workspace-actions");
-    editorActions.append(saveFile, reloadFile, reference);
+    editorActions.append(
+      saveFile,
+      reloadFile,
+      reviewLatest,
+      acceptRevision,
+      reference,
+    );
     editor.append(filename, area, editorActions, saveStatus, comparison);
     async function browse(path, offset = 0) {
       const request = ++token;

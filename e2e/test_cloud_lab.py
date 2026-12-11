@@ -142,7 +142,7 @@ def test_cloud_lab_streaming_requires_terminal_and_renders_plain_text(
         page.locator("#download").click()
     download = download_info.value
     assert download.suggested_filename == "omm-response.txt"
-    assert download.path().read_text() == "<script>Xin chào</script>"
+    assert download.path().read_text(encoding="utf-8") == "<script>Xin chào</script>"
     page.locator("#clear").click()
     expect(page.locator("#copy")).to_be_disabled()
     expect(page.locator("#download")).to_be_disabled()

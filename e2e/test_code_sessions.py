@@ -2394,6 +2394,36 @@ def test_workspace_editor_saves_restores_draft_and_rejects_external_changes(
     expect(workspace).to_contain_text("File changed on the server")
     expect(editor).to_have_value("my unsaved work")
     assert target.read_text() == "external change"
+    workspace.get_by_role(
+        "button", name="Review latest server / keep edits", exact=True
+    ).click()
+    expect(workspace.locator(".code-workspace-original")).to_have_text(
+        "external change"
+    )
+    expect(editor).to_have_value("my unsaved work")
+    accept = workspace.get_by_role(
+        "button", name="Accept compared revision / keep edits", exact=True
+    )
+    expect(accept).to_be_enabled()
+    page.once("dialog", lambda dialog: dialog.accept())
+    accept.click()
+    # Accepting is not a write and does not replace editor text.
+    expect(accept).to_be_disabled()
+    expect(editor).to_have_value("my unsaved work")
+    assert target.read_text() == "external change"
+    target.write_text("changed again", encoding="utf-8")
+    workspace.get_by_role("button", name="Save file", exact=True).click()
+    expect(workspace).to_contain_text("File changed on the server")
+    expect(editor).to_have_value("my unsaved work")
+    workspace.get_by_role(
+        "button", name="Review latest server / keep edits", exact=True
+    ).click()
+    expect(workspace.locator(".code-workspace-original")).to_have_text("changed again")
+    page.once("dialog", lambda dialog: dialog.accept())
+    accept.click()
+    workspace.get_by_role("button", name="Save file", exact=True).click()
+    expect(workspace.get_by_text("Saved on the server.", exact=True)).to_be_visible()
+    assert target.read_text(encoding="utf-8") == "my unsaved work"
     page.set_viewport_size({"width": 1440, "height": 1000})
     page.screenshot(path="test-results/workspace-editor-desktop.png", full_page=True)
     page.set_viewport_size({"width": 390, "height": 844})
@@ -2440,3 +2470,62 @@ def test_harness_directory_stays_open_after_epoch_resynchronization(
     expect(picker).to_be_visible()
     picker.select_option("claude")
     expect(directory.locator("code")).to_have_text("fcc-claude")
+
+
+@pytest.mark.parametrize("action", ["save", "type"])
+def test_pending_file_open_cannot_replace_newer_editor_state(
+    page: Page, admin_base_url: str, tmp_path: Path, action: str
+) -> None:
+    target = tmp_path / "hello.py"
+    target.write_text("original", encoding="utf-8")
+    (tmp_path / "other.py").write_text("other text", encoding="utf-8")
+    create_session(page, admin_base_url, tmp_path)
+    workspace = page.locator("#codeWorkspace")
+    workspace.locator(":scope > summary").click()
+    workspace.get_by_role("button", name="[FILE] hello.py", exact=True).click()
+    editor = workspace.get_by_role("textbox", name="File contents", exact=True)
+    expect(editor).to_have_value("original")
+    editor.fill("my edits")
+    reads: list[Route] = []
+    writes: list[Route] = []
+
+    def delay_file_requests(route: Route) -> None:
+        if route.request.method == "PUT":
+            writes.append(route)
+            page.evaluate("window.workspaceWriteHeld = true")
+        elif "other.py" in route.request.url:
+            reads.append(route)
+            page.evaluate("window.workspaceReadHeld = true")
+        else:
+            route.continue_()
+
+    page.route("**/workspace/file*", delay_file_requests)
+    workspace.get_by_role("button", name="[FILE] other.py", exact=True).click()
+    expect(workspace).to_contain_text("Opening other.py")
+    page.wait_for_function("window.workspaceReadHeld === true")
+    if action == "type":
+        editor.fill("newer unsaved edits")
+        reads[0].fulfill(
+            json={"path": "other.py", "content": "other text", "revision": "other-rev"}
+        )
+        expect(editor).to_have_value("newer unsaved edits")
+        expect(workspace.locator(".code-workspace-editor > code")).to_have_text(
+            "hello.py"
+        )
+        assert target.read_text(encoding="utf-8") == "original"
+        return
+    workspace.get_by_role("button", name="Save file", exact=True).click()
+    expect(workspace).to_contain_text("Saving file")
+    page.wait_for_function("window.workspaceWriteHeld === true")
+    # Both requests have left the browser; deliver the stale read during save.
+    expect(editor).to_be_disabled()
+    assert len(reads) == 1
+    assert len(writes) == 1
+    reads[0].fulfill(
+        json={"path": "other.py", "content": "other text", "revision": "other-rev"}
+    )
+    writes[0].continue_()
+    expect(workspace.get_by_text("Saved on the server.", exact=True)).to_be_visible()
+    expect(editor).to_have_value("my edits")
+    expect(workspace.locator(".code-workspace-editor > code")).to_have_text("hello.py")
+    assert target.read_text(encoding="utf-8") == "my edits"
