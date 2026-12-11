@@ -75,6 +75,21 @@ class CanonicalFailureProvider:
             raise self._grouped_failure(failure)
         raise failure
 
+    async def stream_chat(
+        self,
+        _request: object,
+        **kwargs: Any,
+    ) -> AsyncIterator[StreamOutput]:
+        # These Chat contract tests exercise pre-commit failures, not conversion
+        # of the Anthropic partial chunks used by stream_messages above.
+        self.stream_kwargs.append(kwargs)
+        request_id: str = kwargs["request_id"]
+        failure = self._failure(request_id)
+        if self._grouped:
+            raise self._grouped_failure(failure)
+        raise failure
+        yield  # Keep the provider port an async iterator without emitting data.
+
     async def stream_responses(
         self,
         _request: OpenAIResponsesRequest,

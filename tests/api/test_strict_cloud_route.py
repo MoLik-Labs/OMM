@@ -73,5 +73,5 @@ def test_unknown_route_mode_is_rejected_before_execution() -> None:
                 "messages": [{"role": "user", "content": "hi"}],
             },
         )
-    assert response.status_code == 422
+    assert response.status_code == 400
     assert not provider.stream_kwargs
