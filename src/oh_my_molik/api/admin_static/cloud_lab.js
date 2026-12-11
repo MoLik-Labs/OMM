@@ -1,6 +1,14 @@
 import {modelsFromPayload, requestJSON, completionText, PreviewHTTPError, streamCompletion} from './cloud_lab_client.js';
 const $ = id => document.getElementById(id);
 let models = [], active, cooldownTimer;
+let latestOutput = '';
+function output(text) {
+  latestOutput = text;
+  $('exportStatus').textContent = '';
+  $('response').textContent = text;
+  $('copy').disabled = !text || !!active;
+  $('download').disabled = !text || !!active;
+}
 let catalogRetryAt = 0;
 const modelCooldowns = new Map();
 function updateCooldowns() {
@@ -33,6 +41,8 @@ function controls() {
   $('send').disabled = !!active || modelWait > 0 || !$('model').value || !models.some(m=>m.id === $('model').value);
   $('stop').disabled = !active;
   $('stream').disabled = !!active;
+  $('copy').disabled = !!active || !latestOutput;
+  $('download').disabled = !!active || !latestOutput;
   $('model').disabled = !!active || !$('model').value;
 }
 function safeError(error) {
@@ -73,12 +83,14 @@ $('promptForm').addEventListener('submit', event => {
   if ((modelCooldowns.get(model) || 0) > Date.now()) return;
   if (!prompt || prompt.length > 8000 || !$('consent').checked || !models.some(m=>m.id===model)) return;
   run(async signal => {
-    $('response').textContent = ''; $('timing').textContent = streaming ? 'WAITING / STREAMING' : 'WAITING / NON-STREAMING';
+    output(''); $('timing').textContent = streaming ? 'WAITING / STREAMING' : 'WAITING / NON-STREAMING';
     status(`RUNNING / ${model}`);
     const start = performance.now();
+    let firstTextAt, finishReason;
     if (streaming) {
-      await streamCompletion({model, prompt, key: $('apiKey').value, signal, onText: text => {
-        $('response').textContent = text;
+      await streamCompletion({model, prompt, key: $('apiKey').value, signal, onFinish: info => { finishReason = info.finishReason; }, onText: text => {
+        firstTextAt ??= performance.now();
+        output(text);
         $('timing').textContent = 'STREAMING / PARTIAL';
         status('STREAMING / Nội dung chưa hoàn tất. Không thực thi tool hoặc tự retry.');
       }});
@@ -88,16 +100,20 @@ $('promptForm').addEventListener('submit', event => {
         body: {model, messages: [{role:'user',content:prompt}], stream:false, max_tokens:1024},
       });
       signal.throwIfAborted();
-      $('response').textContent = completionText(payload);
+      output(completionText(payload));
+      finishReason = payload?.choices?.[0]?.finish_reason;
     }
     signal.throwIfAborted();
-    $('timing').textContent = `${((performance.now()-start)/1000).toFixed(1)}s / ${model}`;
-    status('COMPLETE / Một request. Không tự gọi tiếp hoặc chạy tool.');
+    const first = firstTextAt == null ? '' : ` / FIRST TEXT ${((firstTextAt-start)/1000).toFixed(2)}s`;
+    $('timing').textContent = `${((performance.now()-start)/1000).toFixed(1)}s${first} / ${latestOutput.length} chars / ${model}`;
+    status(finishReason === 'length'
+      ? 'TRUNCATED / Đã chạm giới hạn token. Nội dung có thể chưa đầy đủ; không tự gọi tiếp.'
+      : 'COMPLETE / Một request. Không tự gọi tiếp hoặc chạy tool.');
   }, {model});
 });
 $('stop').addEventListener('click', () => active?.abort());
 $('clear').addEventListener('click', () => {
-  active?.abort(); $('apiKey').value=''; $('prompt').value=''; $('response').textContent='Đã xóa nội dung trong tab.';
+  active?.abort(); $('apiKey').value=''; $('prompt').value=''; output(''); $('response').textContent='Đã xóa nội dung trong tab.';
   $('consent').checked=false; $('timing').textContent='CLEARED';
 });
 $('filter').addEventListener('input', render);
@@ -107,3 +123,22 @@ document.addEventListener('visibilitychange', () => { if(document.hidden) { $('a
 window.addEventListener('pagehide', () => { $('apiKey').value=''; active?.abort(); });
 
 controls();
+
+$('copy').addEventListener('click', async () => {
+  if (!latestOutput || active) return;
+  try {
+    await navigator.clipboard.writeText(latestOutput);
+    $('exportStatus').textContent = 'COPIED / Chỉ text phản hồi; không gồm key hoặc prompt.';
+  } catch {
+    $('exportStatus').textContent = 'COPY UNAVAILABLE / Chọn text thủ công hoặc tải file .txt.';
+  }
+});
+$('download').addEventListener('click', () => {
+  if (!latestOutput || active) return;
+  const url = URL.createObjectURL(new Blob([latestOutput], {type: 'text/plain;charset=utf-8'}));
+  const link = document.createElement('a');
+  link.href = url; link.download = 'omm-response.txt';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  $('exportStatus').textContent = 'EXPORTED / Chỉ text phản hồi. Kiểm tra nội dung trước khi chạy code.';
+});

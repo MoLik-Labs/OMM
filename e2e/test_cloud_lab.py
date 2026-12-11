@@ -1,5 +1,6 @@
 """Cloud preview UI contract with explicitly mocked inference, not provider smoke."""
 
+import pytest
 from playwright.sync_api import Page, Route, expect
 
 from tests.wire_payload import object_payload
@@ -100,8 +101,9 @@ def test_cloud_lab_cooldown_blocks_replay_and_filter_resets_consent(
     expect(page.locator("#send")).to_be_disabled()
 
 
+@pytest.mark.parametrize("finish_reason", ["stop", "length"])
 def test_cloud_lab_streaming_requires_terminal_and_renders_plain_text(
-    page: Page, admin_base_url: str
+    page: Page, admin_base_url: str, finish_reason: str
 ) -> None:
     page.route(
         "**/v1/models",
@@ -116,7 +118,7 @@ def test_cloud_lab_streaming_requires_terminal_and_renders_plain_text(
             content_type="text/event-stream",
             body=(
                 'data: {"choices":[{"delta":{"content":"<script>Xin chào</script>"},"finish_reason":null}]}\r\n\r\n'
-                'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\r\n\r\n'
+                f'data: {{"choices":[{{"delta":{{}},"finish_reason":"{finish_reason}"}}]}}\r\n\r\n'
                 "data: [DONE]\r\n\r\n"
             ),
         )
@@ -129,6 +131,18 @@ def test_cloud_lab_streaming_requires_terminal_and_renders_plain_text(
     page.locator("#prompt").fill("Test streaming")
     page.locator("#consent").check()
     page.locator("#send").click()
-    expect(page.locator("#status")).to_contain_text("COMPLETE")
+    expect(page.locator("#status")).to_contain_text(
+        "TRUNCATED" if finish_reason == "length" else "COMPLETE"
+    )
     expect(page.locator("#response")).to_have_text("<script>Xin chào</script>")
     expect(page.locator("#response script")).to_have_count(0)
+    expect(page.locator("#timing")).to_contain_text("FIRST TEXT")
+    expect(page.locator("#download")).to_be_enabled()
+    with page.expect_download() as download_info:
+        page.locator("#download").click()
+    download = download_info.value
+    assert download.suggested_filename == "omm-response.txt"
+    assert download.path().read_text() == "<script>Xin chào</script>"
+    page.locator("#clear").click()
+    expect(page.locator("#copy")).to_be_disabled()
+    expect(page.locator("#download")).to_be_disabled()

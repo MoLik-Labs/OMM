@@ -111,3 +111,96 @@ test('SSE caps visible output and abort prevents late text',async()=>{
   await assert.rejects(streamCompletion({model:'id',prompt:'test',signal:controller.signal,onText:()=>{emitted=true},fetcher:async()=>sseResponse(['data: {"choices":[{"delta":{"content":"late"}}]}\n\n'])}));
   assert.equal(emitted,false);
 });
+
+// A body may stall even when headers have arrived. Cancellation must not rely
+// on a fetch implementation waking reader.read() on our behalf.
+test('abort settles stalled JSON and SSE reads and cancels their bodies', async()=>{
+  const {streamCompletion}=await streamModule();
+  for (const streaming of [false,true]) {
+    const controller=new AbortController();
+    let cancelled=false, ready;
+    const opened=new Promise(resolve=>{ready=resolve});
+    const fetcher=async()=>{
+      const body=new ReadableStream({start(){ready()}, cancel(){cancelled=true}});
+      return new Response(body,{headers:{'Content-Type':streaming?'text/event-stream':'application/json'}});
+    };
+    const pending=streaming
+      ? streamCompletion({model:'id',prompt:'test',onText:()=>assert.fail('late text'),signal:controller.signal,fetcher})
+      : requestJSON('/v1/models',{signal:controller.signal,fetcher});
+    await opened;
+    controller.abort();
+    let timer;
+    try {
+      const outcome=await Promise.race([
+        pending.then(()=> 'resolved',error=>error.name),
+        new Promise(resolve=>{timer=setTimeout(()=>resolve('stalled'),100)}),
+      ]);
+      assert.equal(outcome,'AbortError');
+      assert.equal(cancelled,true);
+    } finally {clearTimeout(timer)}
+  }
+});
+
+test('SSE accepts CR-only delimiters and reports token-limit completion metadata',async()=>{
+  const {streamCompletion}=await streamModule();
+  let finished;
+  const data=': heartbeat\revent: message\rdata: {"choices":[{"delta":{"content":"cut"},"finish_reason":"length"}]}\r\rdata: [DONE]\r\r';
+  const result=await streamCompletion({model:'id',prompt:'test',onText:()=>{},onFinish:info=>{finished=info},fetcher:async()=>sseResponse([...data])});
+  assert.equal(result,'cut');
+  assert.equal(finished.finishReason,'length');
+  assert.equal(finished.characters,3);
+});
+test('SSE rejects oversized frames, error event types and invalid UTF-8',async()=>{
+  const {streamCompletion}=await streamModule();
+  for (const data of [
+    [':'+ 'x'.repeat(131073)],
+    ['data: '+ ' '.repeat(60000)+'\n'.repeat(1)+'data: '+ ' '.repeat(60000)+'\n'+'data: '+ ' '.repeat(60000)+'\n'+'data: '+ ' '.repeat(60000)+'\n'+'data: '+ ' '.repeat(60000)+'\n\n'],
+    ['event: error\ndata: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'],
+    [new Uint8Array([0xc3,0x28])],
+  ]) {
+    await assert.rejects(streamCompletion({model:'id',prompt:'test',onText:()=>{},fetcher:async()=>sseResponse(data)}));
+  }
+});
+
+test('real HTTP stalled bodies abort without replay or late text', {timeout:5000}, async()=>{
+  const {createServer}=await import('node:http');
+  const {once}=await import('node:events');
+  const {streamCompletion}=await streamModule();
+  let calls=0;
+  const server=createServer((request,response)=>{
+    calls++;
+    response.writeHead(200,{'Content-Type':request.url==='/v1/models'?'application/json':'text/event-stream'});
+    response.write(request.url==='/v1/models'?'{':'data: {"choices":[{"delta":{"content":"partial"}}]}\n\n');
+    // Intentionally leave the body open. The client must release the request.
+  });
+  server.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  const address=server.address();
+  const fetcher=(path,options)=>fetch(`http://127.0.0.1:${address.port}${path}`,options);
+  try {
+    const controller=new AbortController();
+    let firstText;
+    const received=new Promise(resolve=>{firstText=resolve});
+    const output=[];
+    const pending=streamCompletion({model:'id',prompt:'test',signal:controller.signal,fetcher,onText:text=>{output.push(text);firstText()}});
+    await received;
+    controller.abort();
+    await assert.rejects(pending,{name:'AbortError'});
+    assert.deepEqual(output,['partial']);
+    await assert.rejects(requestJSON('/v1/models',{signal:AbortSignal.timeout(100),fetcher}),{name:'TimeoutError'});
+    assert.equal(calls,2);
+  } finally {
+    server.closeAllConnections();
+    await new Promise(resolve=>server.close(resolve));
+  }
+});
+
+test('JSON completion rejects mixed tool calls, hidden truncation and ambiguous choices',()=>{
+  for (const payload of [
+    {choices:[{message:{content:'text',tool_calls:[{}]}}]},
+    {choices:[{message:{content:'text',function_call:{name:'tool'}}}]},
+    {choices:[{message:{content:'x'.repeat(65537)}}]},
+    {choices:[{message:{content:'a'}},{message:{content:'b'}}]},
+    {choices:[{message:{content:'blocked'},finish_reason:'content_filter'}]},
+  ]) assert.throws(()=>completionText(payload));
+});

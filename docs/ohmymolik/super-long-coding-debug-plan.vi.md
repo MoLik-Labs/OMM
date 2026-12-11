@@ -455,3 +455,61 @@ Tiếp theo theo thứ tự ưu tiên:
    và yêu cầu consent khi đổi model; không reset identity hay né entitlement.
 5. Coding-session adapter OpenCode/Hermes: permission boundary, tool approvals,
    workspace isolation, reconnect và session persistence trước khi tuyên bố tích hợp.
+
+## Deep-debug tranche: body lifecycle, completion integrity, usability
+
+### Bằng chứng mới (2026-10-27)
+
+- CI `48189386726` / `883fc410`: cả 9 shard Playwright Linux/Windows/macOS
+  và aggregate đạt; pytest aggregate thất bại. Không suy diễn thành toàn CI xanh.
+- Annotation pytest chỉ ra test double thiếu port `stream_chat`, kỳ vọng 422 thay
+  vì validation envelope 400 hiện hữu, và test cooldown còn cấm Retry-After.
+  Bổ sung port failure-only, cập nhật đúng contract, đồng bộ fake monotonic clock
+  ở HTTP boundary để assert chính xác 3600/3300 giây. Full runtime rerun chờ CI.
+- TDD stalled-body: 13 đạt/1 lỗi trước sửa → 14 đạt sau sửa. Shared combined
+  signal (user + 60s timeout) giờ chủ động cancel reader, bỏ listener ở mọi exit.
+- Thêm HTTP loopback thật: headers + partial SSE rồi body đứng im; hủy trả
+  AbortError, JSON đứng im trả TimeoutError, tổng đúng hai request. Không provider
+  cloud, không credential, không phép đo hủy billing upstream.
+- SSE CR-only/CRLF split-byte, giới hạn line 128 Ki ký tự/frame 256 Ki ký tự,
+  error-event rejection, fatal UTF-8 và finish metadata. Node suite hiện 18/18.
+- JSON cũng từ chối mixed tool+text, multiple choices và output vượt cap thay vì
+  âm thầm cắt rồi gắn COMPLETE. Provider finish length được UI gắn TRUNCATED.
+- UI thêm first-text latency (không phải token latency), character count,
+  copy và download text-only. Không tự xuất prompt/key/model metadata. Browser
+  Chromium mobile mock xác nhận stop/length, CR-only, copy, download, clear,
+  plain text và không tự replay. Có E2E parametrized stop/length + export.
+
+### Kế hoạch sâu: ưu tiên theo rủi ro, không theo số tính năng
+
+| Track | Công việc kế tiếp | Điều kiện nghiệm thu |
+| --- | --- | --- |
+| P0 CI integrity | Rerun pytest 8 shards và Playwright 9 shards trên commit mới; phân loại flaky vs contract | Không merge khi stable required check đỏ; giữ annotation/root cause trong docs |
+| P0 request lifecycle | Browser thật với server có delayed headers, idle body, partial error; pagehide/clear/stop | Không late DOM writes, không request tự phát, reader/socket được giải phóng |
+| P0 secret boundaries | Audit clipboard/export/logs/crash path, key TTL và hidden-tab behavior | Provider key chỉ server; export không tự kèm prompt/key; error không phản chiếu upstream body |
+| P0 workspace safety | Symlink/traversal, upload size/type, concurrent save, session deletion while editing | Negative tests trước sửa; không ghi ngoài workspace; conflict không mất dữ liệu im lặng |
+| P1 stream rendering | Profile nhiều delta nhỏ, batch DOM theo frame với flush cuối/error/cancel | Đo before/after, không bỏ ký tự, không trì hoãn hủy hoặc báo COMPLETE sớm |
+| P1 SSE compatibility | BOM, usage-only event, empty delta, unknown finish, malformed UTF-8, multi-choice | Document rõ subset; fail-closed với tool; cap mọi đường đọc |
+| P1 recovery UX | Cooldown theo model, reset hint rõ nguồn, lựa chọn model khác do người dùng chủ động | Không rotation identity/account/IP; đổi destination phải xin consent lại |
+| P1 coding harness | OpenCode adapter theo protocol/CLI đã được cấp quyền; session độc lập | Create/resume/cancel chạy thật, tool approval, workspace isolation, version pin |
+| P1 Hermes | Lifecycle/permissions/reconnect, bounded stdout/stderr và exit cleanup | Live smoke opt-in, không tuyên bố parity chỉ nhờ adapter source |
+| P1 web coding | Dirty-state guard, conflict resolution, multi-file navigation và terminal capability | Upload/edit/save/reopen có E2E; không giả terminal thật bằng output tĩnh |
+| P2 deployment | Render persistent volumes, reverse-proxy SSE buffering, trusted-origin policy | Cold start/redeploy/reconnect được kiểm tra; không hardcode localhost trong browser |
+| P2 WebDAV | Auth scopes, traversal/symlink, ETag/If-Match, lock/large-file behavior | DAV clients thật; negative security tests; không overwrite im lặng |
+| P2 packaging | Reproducible binary, checksums, clean-machine smoke và upgrade rollback | Linux/Windows/macOS artifacts có provenance; runtime supported vs experimental rõ ràng |
+| P2 iOS | Native shell/network/file lifecycle, background cancel, simulator/device smoke | Unsigned simulator không gọi là IPA đã ký; signing/device cần môi trường hợp lệ |
+| P2 ASCII/WebGPU | GPU feature detect, context loss/recovery, reduced motion, Canvas2D fallback | Visual references + mobile capture; đo frame time/memory, không chỉ FPS ước đoán |
+| P3 optional local | llama.cpp setup/download pin, disk/memory preflight, cancel/recovery | Opt-in, không thay cloud default; không gọi file model là đã verify khi chưa hash |
+
+### Quy tắc debug cho các tranche sau
+
+1. Mỗi lỗi phải có đường tái hiện và phạm vi chứng cứ (unit/mock/network/server/live).
+2. Một thay đổi contract phải tìm tất cả tests/docs phụ thuộc, không sửa assert mù.
+3. Failure fields mới phải kiểm tra dataclass replace trên tất cả subtype constructors.
+4. Timeout dùng cùng clock domain; test fake clock phải phủ cả producer và HTTP boundary.
+5. Mọi retry/fallback phải biết request đã commit text/tool chưa; không tự replay
+   thao tác có side effect. Preview tiếp tục một request, không auto retry.
+6. Không ghi timing mock thành hiệu năng production. First text khác first token;
+   character count JS là UTF-16 code units, không phải billed token count.
+7. Feature cần service/device/credential chưa có phải ghi blocked rõ, không tạo
+   dữ liệu giả để làm giống đã tích hợp hoặc tự tuyên bố “unlimited”.

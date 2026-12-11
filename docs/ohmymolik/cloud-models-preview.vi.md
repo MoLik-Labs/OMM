@@ -152,3 +152,19 @@ Chưa đủ bằng chứng để khẳng định mọi timeout Windows lịch s�
   Đây không phải kết quả inference thật hoặc E2E toàn server Python 3.14.
 - Giữ mở harness directory khi library epoch đổi, tương tự workspace. Reproducer
   Chromium fail trước/pass sau; có server E2E regression, CI Windows vẫn cần xác nhận.
+
+### Body lifecycle và tiện ích phản hồi
+
+JSON/SSE reader chủ động dừng khi combined signal abort, kể cả body không có
+chunk tiếp theo. Listener được gỡ khi xong. Có test qua HTTP loopback thật cho
+partial SSE + abort và stalled JSON + timeout; không phải provider live/billing test.
+Parser hỗ trợ CR-only và CRLF chia chunk, cap line 131.072/frame 262.144 ký tự
+bên cạnh tổng response 1 MiB. JSON mixed tool/text và oversized output bị từ chối,
+không âm thầm truncate. Node client suite mới nhất: 18/18.
+
+Finish `length` hiển thị TRUNCATED thay COMPLETE. First-text latency là thời gian
+client nhận text đầu, không phải đo token server; character count là JS UTF-16
+code units, không phải token bill. Copy/download chỉ lấy text response, không tự
+kèm key/prompt. Partial text có thể còn sau lỗi: kiểm tra status trước khi sử dụng.
+Clear xóa output đang giữ và vô hiệu hóa copy/download; không xóa file đã tải hoặc
+clipboard hệ điều hành. Hủy client không bảo đảm upstream ngừng tính phí.
