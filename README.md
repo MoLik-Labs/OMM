@@ -39,6 +39,12 @@ On Render, coding processes and project folders live on the server; a browser
 cannot directly execute a harness or edit folders on your own computer.
 See the [harness-platform roadmap](docs/ohmymolik/harness-platform-plan.vi.md).
 
+### Optional language setup — manual installation only
+
+OMM includes a read-only setup planner for ten language/toolchain families.
+It detects project hints and provides official instructions; it never installs
+tools or executes project hooks. See [optional language setup](docs/ohmymolik/optional-language-setup.md).
+
 ### Hermes engine integration (experimental, opt-in)
 
 [Hermes Agent by Nous Research](https://github.com/NousResearch/hermes-agent)
