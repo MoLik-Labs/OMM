@@ -4,6 +4,12 @@
 > Cloud-first. Ưu tiên OpenCode. Freebuff chỉ qua giao diện được phép sử dụng.
 > Local AI là tùy chọn opt-in; không tự tải model hoặc fallback sang local.
 
+## Chương trình chất lượng dài hạn
+
+Xem [Quality-first program](quality-first-program.vi.md) cho ma trận mode/quyền/ngân sách,
+cổng nghiệm thu, tối ưu token có đo đạc và quy trình nâng cấp/rollback.
+Đây là kế hoạch, không phải tuyên bố mọi capability đã triển khai.
+
 ## 0. Định nghĩa thành công
 
 OMM là harness/orchestrator chính, FCC Python runtime là nền bên dưới. Người dùng
