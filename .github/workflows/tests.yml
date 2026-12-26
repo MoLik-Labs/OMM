@@ -49,8 +49,8 @@ jobs:
       - name: Verify native coding protocol without network or credentials
         run: |
           docker run --rm --network none --entrypoint python \
-            --volume "$PWD/scripts/smoke_codex_runtime.py:/tmp/smoke_codex_runtime.py:ro" \
-            omm-render-ci /tmp/smoke_codex_runtime.py
+            --volume "$PWD/scripts/smoke_codex_runtime.py:/opt/omm-smoke-codex.py:ro" \
+            omm-render-ci /opt/omm-smoke-codex.py
       - name: Boot protected service and verify deployment contracts
         shell: bash
         run: |

@@ -107,3 +107,4 @@ def test_render_container_gets_its_own_build_and_boot_gate() -> None:
     assert "docker build" in commands
     assert "smoke_render.py" in commands
     assert "smoke_codex_runtime.py" in commands
+    assert "/tmp/" not in (ROOT / ".github/workflows/tests.yml").read_text()
