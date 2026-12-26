@@ -38,7 +38,7 @@ def test_container_explicitly_bundles_locked_coding_runtime_without_install_hook
     assert "npm ci" in dockerfile and "--ignore-scripts" in dockerfile
     assert "COPY --from=coding-runtime" in dockerfile
     assert "/opt/omm-codex/bin" in dockerfile
-    assert 'CMD ["python", "-m", "oh_my_molik.container_entrypoint"]' in dockerfile
+    assert 'CMD ["python", "-m", "oh_my_molik.runtime.container_entrypoint"]' in dockerfile
     assert "USER omm" in dockerfile
     assert "WORKDIR /home/omm/workspace" in dockerfile
     assert "uv:latest" not in dockerfile

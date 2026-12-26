@@ -2,7 +2,7 @@
 
 import pytest
 
-from oh_my_molik.container_entrypoint import validate_environment
+from oh_my_molik.runtime.container_entrypoint import validate_environment
 
 
 def protected() -> dict[str, str]:

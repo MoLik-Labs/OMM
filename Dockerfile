@@ -67,4 +67,4 @@ EXPOSE 8082
 HEALTHCHECK --interval=30s --timeout=5s --start-period=25s --retries=3 \
     CMD python -c "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/health' % os.environ.get('PORT', '8082'), timeout=4)"
 
-CMD ["python", "-m", "oh_my_molik.container_entrypoint"]
+CMD ["python", "-m", "oh_my_molik.runtime.container_entrypoint"]

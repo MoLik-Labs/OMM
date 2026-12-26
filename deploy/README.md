@@ -120,3 +120,11 @@ For upgrades, change the package and lock together, review upstream protocol and
 license changes, rerun the no-network handshake and full session regressions,
 then test an authorized real provider on the intended hosting plan. Do not use
 an unpinned `latest` harness or treat a successful initialization as coding parity.
+
+
+CI follow-up: the first image gate passed (build, negative startup, no-network
+native handshake, protected service/assets and actual health state). The broader
+suite then caught the new entrypoint outside the approved package-layer set.
+It has been moved into the existing `runtime` composition layer without relaxing
+the import policy. The following commit's full CI is the current release gate;
+the previous image pass is not a substitute for that run or a live Render test.
