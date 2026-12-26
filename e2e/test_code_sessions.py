@@ -2754,7 +2754,7 @@ def test_stream_updates_do_not_reparse_a_large_next_turn_draft(
 
 
 @pytest.mark.parametrize(
-    "focus_target", ["composer", "directory", "deactivate", "stay"]
+    "focus_target", ["composer", "directory", "deactivate", "collapse", "stay"]
 )
 def test_delayed_file_open_respects_current_focus(
     page: Page, admin_base_url: str, tmp_path: Path, focus_target: str
