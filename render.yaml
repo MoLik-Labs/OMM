@@ -5,11 +5,16 @@
 #   2. Fork this repository, then New > Blueprint in Render and pick the fork.
 #   3. Paste this public repository URL into Render's New > Blueprint.
 #
-# The gateway reads PORT and HOST from the environment, so it binds Render's
+# The coding harness reads PORT and HOST from the environment, so it binds Render's
 # router out of the box. /health is a public, minimal liveness check.
 # Admin and model API credentials are generated separately for new blueprints.
 #
-# The free plan is fine for trying OMM out; for steady traffic move to starter
+# This explicitly selects the coding image, including pinned Codex + Git.
+# Other harnesses/toolchains are not installed in the background.
+# Workspace/configuration data on this free plan is EPHEMERAL. Download exports
+# before restarts; use a paid persistent-disk deployment for durable work.
+# The free plan is for a lightweight preview; coding runs can exceed its memory.
+# For sustained coding/traffic move to starter
 # or higher — free instances sleep after inactivity and restart cold. Provider
 # API keys are normally configured in the Admin UI after the first deploy; the
 # optional OPENAI_API_KEY below shows how to seed one from the environment.
@@ -17,6 +22,8 @@ services:
   - type: web
     name: oh-my-molik
     runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
     plan: free
     # Closest region to Vietnam; switch to oregon/frankfurt if providers are
     # anchored elsewhere.

@@ -158,7 +158,7 @@ Free-tier availability and limits are controlled by each provider and may change
 
 ## Deploy to Render
 
-Run the gateway on [Render](https://render.com) without installing anything
+Run the OMM coding harness on [Render](https://render.com) without installing anything
 local. Three equivalent one-click paths:
 
 1. **Deploy button** — click
@@ -170,13 +170,29 @@ local. Three equivalent one-click paths:
    `https://github.com/MoLik-Labs/OMM`.
 
 What you get: a Docker web service built from `Dockerfile` (pinned Python
-3.14.10, precompiled bytecode, non-root user), auto-deploys on every `main`
+3.14.10, precompiled bytecode, non-root user, pinned Codex browser-session
+runtime and Git), auto-deploys on every `main`
 change, health-checked at the minimal public `/health` endpoint, and reachable at
 `https://<your-service>.onrender.com`. Configure providers in the Admin UI
-after the first deploy.
+after the first deploy. Create a coding session with the server folder
+`/home/omm/workspace`. The image includes the existing Codex adapter, not an
+OpenCode browser adapter or optional language toolchains.
+
+**Free Render is an ephemeral preview:** project files, native history and saved
+Admin configuration can be lost on restart/redeploy, and coding can exceed the
+free plan's memory. Export work and use explicitly configured persistent storage
+and a suitable paid plan for sustained use. No paid plan is provisioned for you.
+
+See the [Render/Docker runbook and verification gates](deploy/README.md) for
+setup, security, persistence limits, read-only smoke checks and remaining live
+provider/deployment tests. PR changes do not reach the default `main` Blueprint
+until merged. The new **Render container** CI check builds and boots the image;
+local contract tests alone are not evidence of a successful Render deployment.
 
 > **Security:** the updated blueprint generates separate `OMM_ADMIN_TOKEN`
-> and `ANTHROPIC_AUTH_TOKEN` secrets and enables model proxy authentication.
+> (Admin), `OMM_READ_TOKEN` (limited read-only API), and `ANTHROPIC_AUTH_TOKEN`
+> (model API) secrets and enables model proxy authentication. The container
+> entrypoint now refuses missing/weak/reused credentials or disabled proxy auth.
 > Admin uses HTTP Basic (username `omm`, password = `OMM_ADMIN_TOKEN`) or
 > Bearer auth for automation. Retrieve/manage these values in Render's secret
 > environment settings, not in chat. Use HTTPS. `/admin/api/status` is protected;
@@ -184,8 +200,8 @@ after the first deploy.
 > these variables and verify unauthorized Admin requests return 401; changing
 > this file does not retroactively secure an existing deployment.
 >
-> Outside that blueprint, omitting `OMM_ADMIN_TOKEN` preserves legacy Admin
-> behavior without this credential guard. Do **not** expose that mode publicly.
+> For native/source installations outside this container, omitting
+> `OMM_ADMIN_TOKEN` preserves legacy Admin behavior without this credential guard. Do **not** expose that mode publicly.
 > Model proxy authentication is still a separate setting. The guard is a first
 > layer, not a sandbox, rate limiter or multi-user identity system.
 

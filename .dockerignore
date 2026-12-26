@@ -17,3 +17,19 @@ tests
 node_modules
 dist
 build
+
+# Local development, previews and secrets must never enter the build context.
+untracked
+.arena
+.design-skill-sources
+.cache
+.local
+.npm
+.env
+**/.env
+.env.*
+**/.env.*
+*.pem
+*.key
+ascii-studio
+ios

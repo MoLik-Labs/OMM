@@ -610,3 +610,32 @@ Targeted verification for this increment: 34 Node tests, 82 lightweight Python
 tests, source-UI Chromium with mocked coding API under healthy/blocked/quota
 storage, held-load navigation, busy and reload failure, literal HTML text, and
 scoped picker axe scans on desktop/mobile. Full-server CI remains unconfirmed.
+
+
+## Render coding-image implementation and remaining release gates
+
+The image now explicitly bundles the locked Linux x64 Codex 0.153.0 native
+runtime and Git, keeps native resources beside the binary, preserves upstream
+LICENSE/NOTICE, uses a writable `/home/omm/workspace`, and runs non-root. Optional
+language toolchains and other harnesses are not installed in the background.
+The supported browser adapter is Codex; OpenCode browser parity remains open.
+
+Fixed Docker HEALTHCHECK incorrectly targeting protected Admin status instead of
+public `/health`. Added a container-only fail-closed entrypoint requiring strong,
+separate Admin/model credentials, optional distinct reader credential, enabled
+proxy auth and valid public container binding. Native/source compatibility is
+unchanged. Build context excludes previews and common secret files; uv is pinned.
+
+A dedicated PR `Render container` job builds the actual image, rejects unguarded
+startup, checks native stdio initialization without network, boots with fresh
+masked credentials, verifies GET-only deployment/auth/assets/coding discovery
+and observes Docker's real health state. No paid Render resource is provisioned.
+The default free Blueprint is explicitly ephemeral and not a promise of sustained
+coding within free memory. `deploy/README.md` records operator setup and gates.
+
+Local verification includes pure deployment/credential/probe tests and a real
+handshake with the locked Codex binary. Docker is absent here; supported Python
+managed download failed through the sandbox network. Full image/server tests
+therefore require CI. Render connector lookup returned unsupported; no live
+Render deployment or authorized-provider coding run was performed. These are
+remaining gates, not completed tests or a claim that the entire roadmap shipped.

@@ -2,7 +2,7 @@
 #   Ban suppressions and legacy annotations
 #   ruff-format, ruff-check, pyrefly
 #   Version policy
-#   pytest, playwright
+#   pytest, playwright, Render container
 # GitHub may prefix with the workflow name (e.g. "CI / ruff-format"); use the names the branch protection UI offers after a run.
 
 name: CI
@@ -26,6 +26,56 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  render-container:
+    name: Render container
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+      - name: Build the actual Render coding image
+        run: docker build --tag omm-render-ci .
+      - name: Reject unprotected container startup
+        run: |
+          trap 'docker rm -f omm-unprotected-probe >/dev/null 2>&1 || true' EXIT
+          set +e
+          timeout 15s docker run --rm --name omm-unprotected-probe --network none omm-render-ci
+          result=$?
+          set -e
+          test "$result" -eq 1
+      - name: Verify native coding protocol without network or credentials
+        run: |
+          docker run --rm --network none --entrypoint python \
+            --volume "$PWD/scripts/smoke_codex_runtime.py:/tmp/smoke_codex_runtime.py:ro" \
+            omm-render-ci /tmp/smoke_codex_runtime.py
+      - name: Boot protected service and verify deployment contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          export OMM_ADMIN_TOKEN="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+          export OMM_READ_TOKEN="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+          export ANTHROPIC_AUTH_TOKEN="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+          echo "::add-mask::$OMM_ADMIN_TOKEN"
+          echo "::add-mask::$OMM_READ_TOKEN"
+          echo "::add-mask::$ANTHROPIC_AUTH_TOKEN"
+          trap 'docker rm -f omm-render-smoke >/dev/null 2>&1 || true' EXIT
+          docker run --detach --name omm-render-smoke \
+            --publish 127.0.0.1:18082:8082 \
+            --health-interval 2s --health-start-period 1s --health-retries 30 \
+            --env PORT=8082 --env HOST=0.0.0.0 --env PROXY_AUTH_ENABLED=true \
+            --env OMM_ADMIN_TOKEN --env OMM_READ_TOKEN --env ANTHROPIC_AUTH_TOKEN \
+            omm-render-ci
+          python scripts/smoke_render.py --base-url http://127.0.0.1:18082 --wait-seconds 120
+          for attempt in $(seq 1 15); do
+            state="$(docker inspect --format '{{.State.Health.Status}}' omm-render-smoke)"
+            if [ "$state" = healthy ]; then break; fi
+            sleep 2
+          done
+          test "$state" = healthy
+
   no-suppressions-or-legacy-annotations:
     name: Ban suppressions and legacy annotations
     runs-on: ubuntu-latest

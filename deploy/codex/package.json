@@ -1,0 +1,9 @@
+{
+  "name": "omm-container-coding-runtime",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Explicitly bundled Linux x64 Codex runtime for the OMM coding container; no install hooks",
+  "dependencies": {
+    "@openai/codex": "0.153.0-linux-x64"
+  }
+}
