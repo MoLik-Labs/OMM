@@ -22,7 +22,13 @@ async def test_requires_admin_token_but_keeps_liveness_public() -> None:
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="https://omm.test"
     ) as client:
-        for path in ("/admin", "/admin/api/status", "/admin/api/code/sessions"):
+        for path in (
+            "/admin",
+            "/admin/setup",
+            "/admin/api/setup/catalog",
+            "/admin/api/status",
+            "/admin/api/code/sessions",
+        ):
             rejected = await client.get(path)
             assert rejected.status_code == 401
             assert rejected.headers["cache-control"] == "no-store"

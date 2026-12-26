@@ -1,11 +1,19 @@
 """Setup discovery is advisory: no installs, hooks, subprocesses or recursive scans."""
 
+import json
+import sys
 from pathlib import Path
+from typing import cast
 from unittest.mock import patch
 
 import pytest
 
-from scripts.omm_setup_plan import LANGUAGES, setup_plan
+from oh_my_molik.application.setup_inventory import (
+    LANGUAGES,
+    SetupPlan,
+    setup_catalog,
+    setup_plan,
+)
 
 
 def test_detects_multiple_languages_without_executing_project(tmp_path: Path) -> None:
@@ -67,3 +75,42 @@ def test_dotnet_globs_and_empty_project(tmp_path: Path) -> None:
     assert setup_plan(tmp_path)["languages"] == []
     (tmp_path / "example.csproj").touch()
     assert setup_plan(tmp_path)["languages"][0]["id"] == "dotnet"
+
+
+def test_catalog_does_not_probe_host_and_returns_fresh_data() -> None:
+    with (
+        patch("shutil.which", side_effect=AssertionError("must not probe PATH")),
+        patch.object(Path, "glob", side_effect=AssertionError("must not scan files")),
+    ):
+        catalog = setup_catalog()
+    assert catalog["automatic_install"] is False
+    assert len(catalog["languages"]) == len(LANGUAGES)
+    catalog["languages"].clear()
+    assert len(setup_catalog()["languages"]) == len(LANGUAGES)
+
+
+def test_source_checkout_cli_reports_manual_only_plan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from scripts.omm_setup_plan import main
+
+    monkeypatch.setattr(
+        sys, "argv", ["omm_setup_plan", "--project", str(tmp_path), "--language", "go"]
+    )
+    assert main() == 0
+    result = cast(SetupPlan, json.loads(capsys.readouterr().out))
+    assert result["automatic_install"] is False
+    assert result["languages"][0]["id"] == "go"
+
+
+def test_cli_rejects_invalid_project_without_disclosing_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from scripts.omm_setup_plan import main
+
+    private_path = tmp_path / "private-project-name"
+    monkeypatch.setattr(sys, "argv", ["omm_setup_plan", "--project", str(private_path)])
+    with pytest.raises(SystemExit) as error:
+        main()
+    assert error.value.code == 2
+    assert "private-project-name" not in capsys.readouterr().err

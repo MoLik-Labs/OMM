@@ -165,3 +165,19 @@ UI phải thống nhất workflow/resource/permission, hiển thị limitation, 
 - Audit OMP implementation về bounded reads/edit validation tại revision ghim; ghi quyết định reuse/reject.
 
 Tài liệu này bổ sung `super-long-coding-debug-plan.vi.md`; không thay thế bằng chứng test hoặc tự đánh dấu các backlog là đã hoàn thành.
+
+
+## Implementation update — optional setup interface
+
+The next increment is a read-only `/admin/setup` UI and static admin catalog API.
+The CLI's language definitions now live in a shared pure application module.
+No installation executor or arbitrary server-path scan endpoint was added.
+Acknowledgment gates documentation links, not actual installation privileges.
+Version probing and managed installs remain unimplemented.
+
+Verification for this increment: 8 setup/CLI unit tests and 9 admin-access tests
+pass in an isolated Python 3.11 run (not the complete Python 3.14 server suite).
+21 Node tests pass, including URL-policy and malformed setup catalog cases.
+Targeted static checks pass. New server-backed browser tests are committed but
+not run locally: the current sandbox lacks a browser runtime. CI confirmation
+is required before calling the web setup integration release-ready.

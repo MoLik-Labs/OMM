@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>OMM · Optional Setup</title><link rel="stylesheet" href="/admin/assets/__FCC_VERSION__/cloud_lab.css"></head>
+<body>
+<header><a href="/admin">[ OMM / CONTROL ]</a><span>OPTIONAL SETUP / READ-ONLY</span><a href="/admin/code">CODE WORKBENCH ↗</a></header>
+<main>
+<section class="hero"><div><p class="eyebrow">OMM / EXPLICIT CHOICES</p><h1>YOUR TOOLS.<br><span>YOUR INSTALL_</span></h1><p class="intro">Choose a language. Review official instructions.<br>No downloads, installs or project hooks run from this page.</p><div class="tags"><span>[ MANUAL INSTALL ONLY ]</span><span>[ NO HOST SCAN ]</span></div></div></section>
+<section class="lab" aria-label="Setup instructions">
+<div class="connection"><h2>Choose your toolchain</h2><p class="muted">This catalog is not an installation check. An instruction link does not mean a compiler, SDK, dependency or coding adapter is available.</p><button id="setupLoad" type="button">[ LOAD INSTRUCTION CATALOG ]</button><label for="setupLanguage">Language / toolchain</label><select id="setupLanguage" disabled><option value="">Load the catalog first</option></select><p id="setupStatus" role="status" aria-live="polite">READY / Nothing has been inspected or installed.</p></div>
+<div class="connection" id="setupDetails" hidden><p class="eyebrow">REVIEW BEFORE INSTALLING</p><h2 id="setupTitle"></h2><p id="setupNote"></p><p>Install tools on the machine running the harness. In a remote deployment that is the server, not your browser or laptop.</p><p>Review the version, destination, permissions, network/disk requirements and project hooks. Use a project environment where appropriate.</p><label class="check"><input id="setupConsent" type="checkbox"> I understand that I must choose and perform installation myself. This only opens external documentation.</label><p><a id="setupInstructions" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" hidden>[ OPEN OFFICIAL INSTALL INSTRUCTIONS ↗ ]</a></p></div>
+</section>
+<footer>OMM does not execute installation commands here. Changing language resets the acknowledgment. Nothing on this page is persisted. Use the offline setup planner from your OMM checkout to inspect project-root filenames; this page never accepts arbitrary server paths.</footer>
+</main><script type="module" src="/admin/assets/__FCC_VERSION__/setup_center.js"></script>
+</body></html>

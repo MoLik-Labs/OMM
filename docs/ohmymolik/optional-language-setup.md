@@ -18,7 +18,7 @@ On Windows use the Python launcher/interpreter configured for your checkout.
 The script uses only the standard library. It inspects root-level filenames,
 not file contents, and returns JSON with schema version 1. It makes no network
 requests, runs no subprocesses and writes no files. Run it separately for nested
-projects. It is not yet integrated into the web Install screen.
+projects. The separate read-only web setup center is available at `/admin/setup`.
 
 Catalog: Python, JavaScript/TypeScript, Rust, Go, Java, .NET, Ruby, PHP,
 C/C++ build-system hints and Swift. Detection is advisory and intentionally
@@ -31,17 +31,34 @@ commands. Users must inspect those instructions and choose what to install on
 the machine that actually executes the harness. Browser, server and local
 computer are different environments. OMM does not install any of these tools.
 
+## Web setup center
+
+Open **Optional Setup** from the OMM control header, or visit `/admin/setup`.
+Click **Load instruction catalog**, choose a toolchain and acknowledge manual
+installation to reveal its official documentation link. No external page is
+opened until you click that link. Changing the language clears acknowledgment.
+
+`GET /admin/api/setup/catalog` returns a versioned static catalog. It does not
+accept a project path, inspect PATH, scan server files or verify versions.
+It uses the existing admin credential boundary; deployments without configured
+admin protection retain the existing compatibility behavior. Set the documented
+admin token and trusted TLS ingress before exposing OMM publicly.
+
+The frontend bounds catalog size and validates HTTPS documentation hosts. Notes
+are rendered as text, never HTML. Loading failures leave links unavailable and
+require a manual retry. Neither selections nor acknowledgment are persisted.
+The application module is shared with the CLI rather than duplicating its
+language definitions. CLI project detection remains local to that explicit CLI
+invocation; the web catalog is not a remote filesystem probe.
+
 ## Next integration gates — not implemented yet
 
-1. Read-only setup inventory in the control plane, with explicit host scope.
-2. A distinct Install action opening reviewed instructions; no auto-install
-   during detection or mode selection.
-3. Optional version verification with a reviewed executable allowlist and timeout,
+1. Optional version verification with a reviewed executable allowlist and timeout,
    never project-defined commands inferred from untrusted files.
-4. Any future managed installation requires a preview of source, version,
+2. Any future managed installation requires a preview of source, version,
    destination, privilege, disk/network requirements and hooks, followed by
    explicit confirmation. No arbitrary install endpoint or silent elevation.
-5. Validate success separately. User consent does not make an install safe or
+3. Validate success separately. User consent does not make an install safe or
    compatible. Include cancellation, failure recovery and uninstall guidance.
 
 ## Naming compatibility
