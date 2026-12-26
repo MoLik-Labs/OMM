@@ -45,7 +45,9 @@ Prepare Plan, Build, Code, Debug, Review and other task recipes with bounded
 resource profiles, without invoking a model or changing permissions. The
 [workflow preparation guide](docs/ohmymolik/workflow-preparation.md) includes the
 offline CLI, admin API and integration limitations. These recipes are not yet
-execution-ready browser modes.
+execution-ready browser modes. A read-only recipe browser is available at
+`/admin/workflows`: inspect steps and preferred budgets, then copy the checklist.
+It does not upload a task or start a run.
 
 ### Optional language setup — manual installation only
 

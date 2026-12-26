@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>OMM · Workflow Recipes</title>
+    <link rel="stylesheet" href="/admin/assets/__FCC_VERSION__/workspace.css" />
+    <link
+      rel="stylesheet"
+      href="/admin/assets/__FCC_VERSION__/workflow_preview.css"
+    />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to workflow recipes</a>
+    <div class="console-shell">
+      <aside class="console-sidebar" aria-label="OMM workspace">
+        <a class="console-brand" href="/admin" aria-label="OMM control plane"
+          ><span class="brand-symbol" aria-hidden="true">[m]</span
+          ><span>OMM<span class="brand-caption">Oh My Molik</span></span></a
+        >
+        <div class="workspace-label">
+          <span class="workspace-monogram" aria-hidden="true">W</span
+          ><span
+            >Control workspace<small>Server-managed environment</small></span
+          >
+        </div>
+        <nav class="console-nav" aria-label="Workspace navigation">
+          <p>WORKSPACE</p>
+          <a href="/admin/code"
+            ><span class="nav-symbol" aria-hidden="true">&gt;_</span>Code
+            sessions</a
+          >
+          <a href="/admin/cloud-lab"
+            ><span class="nav-symbol" aria-hidden="true">{ }</span>Cloud
+            models<span class="nav-tag">Alpha</span></a
+          >
+          <a href="/admin/workflows" aria-current="page"
+            ><span class="nav-symbol" aria-hidden="true">[=]</span>Workflow
+            recipes</a
+          >
+          <p>CONFIGURATION</p>
+          <a href="/admin/model_config"
+            ><span class="nav-symbol" aria-hidden="true">::</span>Providers
+            &amp; models</a
+          >
+          <a href="/admin/integrations"
+            ><span class="nav-symbol" aria-hidden="true">+/</span
+            >Integrations</a
+          >
+          <a href="/admin/setup"
+            ><span class="nav-symbol" aria-hidden="true">[+]</span>Toolchain
+            setup</a
+          >
+        </nav>
+        <div class="sidebar-note">
+          <span class="small-label">BUILT FOR YOUR WORKFLOW</span>
+          <p>Your tools. Your permissions.<br />Nothing installed silently.</p>
+        </div>
+        <div class="sidebar-footer">
+          <span class="brand-dot" aria-hidden="true"></span>OMM
+          <code>v__FCC_VERSION__</code>
+        </div>
+      </aside>
+      <div class="console-body">
+        <header class="console-topbar">
+          <div class="breadcrumbs">
+            <a href="/admin">Workspace</a><span aria-hidden="true">/</span
+            ><span>Workflow recipes</span>
+          </div>
+          <span class="status-badge">Preparation only</span>
+        </header>
+
+        <main id="main-content" tabindex="-1">
+          <div class="page-intro">
+            <div>
+              <h1>Workflow recipes</h1>
+              <p>
+                A focused process for the task ahead. Nothing runs from this
+                page.
+              </p>
+            </div>
+            <button id="workflowLoad" class="primary-button" type="button">
+              Load recipes <span aria-hidden="true">↓</span>
+            </button>
+          </div>
+          <div class="boundary-notice">
+            <span class="notice-icon" aria-hidden="true">i</span>
+            <p>
+              <strong>Guidance is not permission.</strong> These checklists do
+              not enable tools, enforce read-only access, change session
+              permissions or send tasks to a model.
+            </p>
+            <span class="text-tag">NO EXECUTION</span>
+          </div>
+          <div class="recipe-layout">
+            <section class="recipe-library" aria-labelledby="recipeHeading">
+              <div class="recipe-panel-heading">
+                <h2 id="recipeHeading">Choose a workflow</h2>
+                <span id="recipeCount" class="small-label">Not loaded</span>
+              </div>
+              <div id="workflowList" role="group" aria-label="Workflow choices">
+                <p class="recipe-empty">
+                  Load the versioned registry to explore the available task
+                  recipes.
+                </p>
+              </div>
+            </section>
+            <div class="recipe-work-area">
+              <section id="recipePlaceholder" class="recipe-placeholder">
+                <span class="placeholder-glyph" aria-hidden="true">[ = ]</span>
+                <h2>Start with the right process.</h2>
+                <p>
+                  Choose a workflow to inspect its steps and expected
+                  deliverable. No prompt or project content is sent to this
+                  page’s API.
+                </p>
+              </section>
+              <section id="recipeDetails" class="recipe-details" hidden>
+                <div class="recipe-panel-heading">
+                  <h2 id="workflowTitle"></h2>
+                  <span class="outline-badge">Checklist only</span>
+                </div>
+                <ol id="workflowSteps"></ol>
+                <div class="recipe-deliverable">
+                  <h3>Expected deliverable</h3>
+                  <p id="workflowDeliverable"></p>
+                </div>
+              </section>
+              <section class="recipe-budget" aria-labelledby="budgetHeading">
+                <div class="recipe-panel-heading">
+                  <h2 id="budgetHeading">Resource preferences</h2>
+                  <span class="outline-badge">Not enforced</span>
+                </div>
+                <div class="budget-content">
+                  <label for="workflowProfile">Resource profile</label
+                  ><select id="workflowProfile" disabled>
+                    <option value="">Load recipes first</option>
+                  </select>
+                  <dl class="budget-values">
+                    <div>
+                      <dt>Preferred input</dt>
+                      <dd id="budgetInput">—</dd>
+                    </div>
+                    <div>
+                      <dt>Preferred output</dt>
+                      <dd id="budgetOutput">—</dd>
+                    </div>
+                    <div>
+                      <dt>Context reserve</dt>
+                      <dd id="budgetReserve">—</dd>
+                    </div>
+                  </dl>
+                  <p class="budget-note">
+                    Preferences in tokens, not measured usage or verified model
+                    limits. Execution must account for instructions, history,
+                    tools and the actual context window.
+                  </p>
+                  <p id="localBudgetWarning" class="budget-note" hidden>
+                    Local Expanded is not unlimited: model context, RAM and host
+                    resources still apply. It does not select a local provider.
+                  </p>
+                </div>
+              </section>
+              <div class="recipe-actions">
+                <button
+                  id="workflowCopy"
+                  class="primary-button"
+                  type="button"
+                  disabled
+                >
+                  Copy checklist <span aria-hidden="true">↗</span>
+                </button>
+                <p id="workflowStatus" role="status" aria-live="polite">
+                  READY / Load recipes to begin.
+                </p>
+              </div>
+            </div>
+          </div>
+          <footer class="console-footer">
+            <span
+              >Registry preview only. No tasks, credentials or project files are
+              submitted. No choices are saved.</span
+            ><span>OMM / WORKFLOW PREPARATION</span>
+          </footer>
+        </main>
+      </div>
+    </div>
+    <script
+      type="module"
+      src="/admin/assets/__FCC_VERSION__/workspace_shell.js"
+    ></script>
+    <script
+      type="module"
+      src="/admin/assets/__FCC_VERSION__/workflow_preview.js"
+    ></script>
+  </body>
+</html>

@@ -202,3 +202,26 @@ CI for the preceding setup commit was still queued at the last check.
 Next: confirm CI, then capability/permission resolution and explicit UI preview;
 only later connect execution and real token accounting. Do not label these
 recipes as enforced read-only or completed specialized harness modes.
+
+
+## Implementation update — read-only workflow browser
+
+`/admin/workflows` now exposes the real registry as a navigable workspace page.
+It previews recipes, deliverables and preferred resource profiles, with a manual
+copy action. It never submits task text or calls the preparation POST/provider
+APIs. Registry data is validated and bounded, stalled reads are abortable, and
+reload errors clear actionable selection. Execution, token enforcement and
+capability/permission resolution remain future gates, not implied by this UI.
+
+Six new Node cases cover transport, malformed catalogs, stalled cancellation and
+checklist disclaimers. Chromium source-UI checks and desktop/tablet/mobile axe
+scans passed. Server API/E2E integration remains awaiting CI; the previous CI run
+was still queued during this increment. Work is saved in tested increments; no
+claim is made that an unattended five-hour run or the complete roadmap finished.
+
+
+The workflow-browser increment also adds seven static workspace contracts:
+consistent navigation/current route, unique IDs, valid accessible references,
+versioned shared assets and source asset existence across all three pages.
+The combined targeted local suite is now 81 Python passes and 27 Node passes.
+These do not replace full application/server/browser CI results.

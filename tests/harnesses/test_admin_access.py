@@ -25,6 +25,7 @@ async def test_requires_admin_token_but_keeps_liveness_public() -> None:
         for path in (
             "/admin",
             "/admin/setup",
+            "/admin/workflows",
             "/admin/api/setup/catalog",
             "/admin/api/workflows",
             "/admin/api/workflows/prepare",

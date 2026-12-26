@@ -83,8 +83,9 @@ reserve for tools and enforce limits before forwarding requests.
   admin protection remain unprotected; configure the admin token and trusted TLS.
 
 The response includes the submitted task. Task content is data, not trusted policy.
-These APIs are not connected to a workflow-selection UI or coding-session
-execution yet. Nothing is persisted by this module.
+A read-only workflow browser at `/admin/workflows` uses the catalog GET endpoint.
+The task-preparation POST endpoint is not called by that UI. Coding-session
+execution is not connected yet. Nothing is persisted by this module.
 
 ## Verification and integration gates
 
@@ -105,3 +106,36 @@ Next gates:
 3. Explicit UI selection/preview, with permissions shown separately.
 4. Executor integration with actual token accounting, cancellation and approval.
 5. End-to-end golden tasks before advertising execution-ready specialized modes.
+
+
+## Read-only workflow browser
+
+Open **Workflow recipes** from the workspace navigation. Load the catalog, choose
+a recipe, inspect its steps/deliverable and select a resource preference. Copy
+exports the recipe plus explicit advisory-budget and no-execution warnings.
+The page has no task, key, provider or project-path field and makes no API request
+until Load recipes is clicked. Selection/copy generates no extra server call.
+
+Numbers in this browser are **preferred** profile values from the registry.
+They are not the clamped per-model plan returned by the preparation POST API,
+not billed usage and not enforced limits. Local Expanded never changes the
+provider and still requires actual context/RAM checks before execution.
+
+Catalog reads use a fixed same-origin GET, no cache or redirects, a 15s timeout,
+a 64 KiB response cap and fatal UTF-8 decoding. Aborting actively cancels a stalled
+reader. Unknown schema/execution flags, duplicate IDs, malformed recipes and
+invalid profile values are rejected. Unavailable/reloaded catalogs disable old
+selection and copy actions. No history or choices are stored.
+
+Verification of this UI increment: six new Node transport/validator/export tests;
+Chromium source UI backed by the real pure registry; keyboard selection, copy via
+mocked clipboard, local preference warning, safe reload failure and no task/API
+POST checks. Desktop/tablet/mobile axe scans reported zero violations in tested
+states, not a full accessibility certification. New full-server browser tests
+are committed and still require supported-runtime CI confirmation.
+
+
+Shared workspace markup now has seven lightweight regression cases checking
+navigation consistency/current route, duplicate IDs, accessible references and
+versioned source assets. This protects the three-page shell from silent drift
+without requiring the full Python server for every local validation run.

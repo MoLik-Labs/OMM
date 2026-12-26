@@ -2776,13 +2776,19 @@ def test_cloud_lab_page_and_versioned_assets() -> None:
 
 def test_setup_and_cloud_pages_share_versioned_workspace_assets() -> None:
     client = _local_client(create_test_app())
-    for path in ("/admin/setup", "/admin/cloud-lab"):
+    for path in ("/admin/setup", "/admin/cloud-lab", "/admin/workflows"):
         page = client.get(path)
         assert page.status_code == 200
         assert "__FCC_VERSION__" not in page.text
         for asset in ("workspace.css", "workspace_shell.js"):
             assert f"/admin/assets/{package_version()}/{asset}" in page.text
-    for asset in ("setup_center.css", "setup_center.js"):
+    for asset in (
+        "setup_center.css",
+        "setup_center.js",
+        "workflow_preview.css",
+        "workflow_preview.js",
+        "workflow_preview_client.js",
+    ):
         assert (
             client.get(f"/admin/assets/{package_version()}/{asset}").status_code == 200
         )
