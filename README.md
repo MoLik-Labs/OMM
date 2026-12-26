@@ -822,6 +822,8 @@ Additional gateway architecture reference:
 [decolua/9router](https://github.com/decolua/9router), reviewed at a pinned revision
 for model combos, quota visibility, transport handling and tool-output filtering.
 See the [scoped research notes](docs/ohmymolik/harness-research/9router-review.vi.md).
+The Optional Setup workspace also studies 9Router’s navigation and surface hierarchy,
+with a distinct OMM implementation. See the [design scope and verification](docs/ohmymolik/setup-design-system.md).
 No upstream proxy is installed or integrated by this source review; token savings
 and unlimited-availability claims have not been independently verified.
 

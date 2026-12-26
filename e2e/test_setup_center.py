@@ -17,14 +17,18 @@ def test_setup_center_requires_explicit_choice_and_acknowledgment(
     )
     page.goto(f"{admin_base_url}/admin/setup")
     expect(
-        page.get_by_role("heading", name="YOUR TOOLS. YOUR INSTALL_")
+        page.get_by_role("heading", name="Toolchain setup", exact=True)
     ).to_be_visible()
     expect(page.locator("#setupDetails")).to_be_hidden()
     assert catalog_requests == []
     page.locator("#setupLoad").click()
     expect(page.locator("#setupStatus")).to_contain_text("10 instruction entries")
     assert len(catalog_requests) == 1
-    page.locator("#setupLanguage").select_option("python")
+    expect(page.locator(".toolchain-row")).to_have_count(10)
+    row = page.locator('.toolchain-row[data-language="python"]')
+    row.focus()
+    row.press("Enter")
+    expect(page.locator("#setupTitle")).to_have_text("Python")
     expect(page.locator("#setupDetails")).to_be_visible()
     link = page.locator("#setupInstructions")
     expect(link).to_be_hidden()
@@ -33,6 +37,9 @@ def test_setup_center_requires_explicit_choice_and_acknowledgment(
     expect(link).to_have_attribute("href", "https://www.python.org/downloads/")
     expect(link).to_have_attribute("rel", "noopener noreferrer")
     page.locator("#setupLanguage").select_option("rust")
+    expect(page.locator('.toolchain-row[data-language="rust"]')).to_have_attribute(
+        "aria-pressed", "true"
+    )
     expect(page.locator("#setupConsent")).not_to_be_checked()
     expect(link).to_be_hidden()
     assert link.get_attribute("href") is None
@@ -54,6 +61,7 @@ def test_setup_center_rejects_unapproved_catalog_links(
                 "languages": [
                     {
                         "id": "python",
+                        "executable": "python3",
                         "note": "private upstream text",
                         "install_url": "https://unapproved.invalid/install",
                     }
@@ -66,6 +74,28 @@ def test_setup_center_rejects_unapproved_catalog_links(
     page.locator("#setupLoad").click()
     expect(page.locator("#setupStatus")).to_contain_text("UNAVAILABLE")
     expect(page.locator("#setupStatus")).not_to_contain_text("private upstream")
+    expect(page.locator("#setupLanguage")).to_be_disabled()
+    expect(page.locator("#setupDetails")).to_be_hidden()
+    assert page.locator("#setupInstructions").get_attribute("href") is None
+
+
+def test_setup_center_empty_catalog_keeps_install_unavailable(
+    page: Page, admin_base_url: str
+) -> None:
+    page.route(
+        "**/admin/api/setup/catalog",
+        lambda route: route.fulfill(
+            json={
+                "schema_version": 1,
+                "policy": "manual-install-only",
+                "automatic_install": False,
+                "languages": [],
+            }
+        ),
+    )
+    page.goto(f"{admin_base_url}/admin/setup")
+    page.locator("#setupLoad").click()
+    expect(page.locator("#setupList")).to_contain_text("No instruction guides")
     expect(page.locator("#setupLanguage")).to_be_disabled()
     expect(page.locator("#setupDetails")).to_be_hidden()
     assert page.locator("#setupInstructions").get_attribute("href") is None
