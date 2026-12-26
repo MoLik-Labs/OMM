@@ -57,16 +57,6 @@ export function validateCatalog(value) {
 
 if (typeof document !== "undefined") {
   const $ = (id) => document.getElementById(id);
-  const nav = document.querySelector(".console-nav");
-  const narrowNavigation = matchMedia("(max-width: 900px)");
-  function alignNavigation() {
-    const current = nav.querySelector("[aria-current=page]");
-    nav.scrollLeft = narrowNavigation.matches
-      ? current.offsetLeft - nav.offsetLeft
-      : 0;
-  }
-  narrowNavigation.addEventListener("change", alignNavigation);
-  alignNavigation();
   let catalog = [];
   const languageNames = {
     python: ["Python", "Py"],

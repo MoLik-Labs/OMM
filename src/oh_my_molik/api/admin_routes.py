@@ -56,6 +56,8 @@ _ADMIN_ASSET_FILENAMES = frozenset(
         "cloud_lab.css",
         "setup_center.js",
         "setup_center.css",
+        "workspace.css",
+        "workspace_shell.js",
         "cloud_lab.js",
         "cloud_lab_client.js",
         "form_controls.js",

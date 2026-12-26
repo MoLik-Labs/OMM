@@ -71,3 +71,35 @@ Apply the validated layout vocabulary to Cloud Lab and remaining Admin surfaces
 in separate tested increments. Preserve theme preferences and existing form,
 save/apply and keyboard contracts before unifying global tokens. Do not add
 unimplemented quota, health or update widgets merely to make a dashboard look busy.
+
+
+## Follow-up implemented: Cloud Lab and shared workspace shell
+
+Cloud Lab now uses the same navigation, spacing, typography, palette and button
+vocabulary. Common tokens/layout rules live in `workspace.css`; page-specific
+rules remain in `setup_center.css` and `cloud_lab.css`. Responsive navigation
+alignment lives in `workspace_shell.js`, without API calls or saved state.
+Both pages use versioned shared assets; no client framework, web fonts or new
+production dependency was introduced.
+
+Cloud Lab replaces its marketing-style hero with a model connection panel and
+prompt/response work area. Copy is consistently English. Existing DOM IDs and
+protocol behavior remain: explicit consent, strict route, no automatic replay,
+60s timeout, text-only output, SSE terminal validation, export and cooldowns.
+Credentials/filter/consent controls now lock during an active request so the
+visible destination cannot drift away from the request in progress. A held-body
+Chromium regression failed before the control fix and passed after. A matching
+server E2E test was added.
+
+Chromium source-UI checks with **mocked inference** covered JSON/SSE, strict
+headers, HTML-as-text, export, incomplete streams, 429 reset hints, consent reset,
+no replay and mobile overflow. No provider request or billing check was made.
+Shared extraction was also rechecked against the existing Setup browser checks.
+Axe scans in the Cloud Lab initial state and Setup selected state reported zero
+violations at desktop/mobile widths after fixing selected-navigation badge
+contrast. These scans do not prove full accessibility compliance.
+
+The preview serves the real pages and Setup catalog. Cloud model API requests
+return an explicit backend-unavailable response unless intercepted in a test;
+other admin routes require the full OMM server. The remaining Admin/code-session
+screens retain their existing themes and are not part of this visual migration.

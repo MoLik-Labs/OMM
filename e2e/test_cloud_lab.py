@@ -146,3 +146,34 @@ def test_cloud_lab_streaming_requires_terminal_and_renders_plain_text(
     page.locator("#clear").click()
     expect(page.locator("#copy")).to_be_disabled()
     expect(page.locator("#download")).to_be_disabled()
+
+
+def test_cloud_lab_locks_destination_and_consent_until_request_finishes(
+    page: Page, admin_base_url: str
+) -> None:
+    page.route(
+        "**/v1/models",
+        lambda route: route.fulfill(json={"data": [{"id": "opencode_zen/test"}]}),
+    )
+    pending: list[Route] = []
+
+    def hold_request(route: Route) -> None:
+        pending.append(route)
+        page.evaluate("window.cloudRequestHeld = true")
+
+    page.route("**/v1/chat/completions", hold_request)
+    page.goto(f"{admin_base_url}/admin/cloud-lab")
+    page.locator("#load").click()
+    expect(page.locator("#model")).to_have_value("opencode_zen/test")
+    page.locator("#prompt").fill("Test busy-state controls")
+    page.locator("#consent").check()
+    page.locator("#send").click()
+    page.wait_for_function("window.cloudRequestHeld === true")
+    for field in ("filter", "freeOnly", "consent", "apiKey", "stream", "model"):
+        expect(page.locator(f"#{field}")).to_be_disabled()
+    expect(page.locator("#stop")).to_be_enabled()
+    assert len(pending) == 1
+    pending[0].fulfill(json={"choices": [{"message": {"content": "done"}}]})
+    expect(page.locator("#status")).to_contain_text("COMPLETE")
+    for field in ("filter", "freeOnly", "consent", "apiKey", "stream", "model"):
+        expect(page.locator(f"#{field}")).to_be_enabled()

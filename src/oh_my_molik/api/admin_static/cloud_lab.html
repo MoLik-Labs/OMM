@@ -1,24 +1,262 @@
 <!doctype html>
-<html lang="vi">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>OMM · Cloud Models Preview</title><link rel="stylesheet" href="/admin/assets/__FCC_VERSION__/cloud_lab.css"></head>
-<body>
-<header><a href="/admin">[ OMM / CONTROL ]</a><span>EXPERIMENTAL / 001</span><a href="/admin/code">CODE WORKBENCH ↗</a></header>
-<main>
-<section class="hero"><div><p class="eyebrow">OH MY MOLIK / CLOUD LAB</p><h1>MORE MODELS.<br><span>ONE WORKSPACE_</span></h1><p class="intro">Thử model cloud ngay trong OMM.<br>OpenCode trước. Quyền truy cập rõ ràng. Không tự chọn model khác.</p><div class="tags"><span>[ CLOUD FIRST ]</span><span>[ OPTIONAL LOCAL / OFF ]</span><span>[ PREVIEW ]</span></div></div><pre class="art" aria-hidden="true">            .:++***++:.
-        .+##+:.     .:+##+.
-      :##:     .:::.     :##:
-     +#:    .+#####+.     :#+
-    +#:    +##:   :##+     :#+
-    ##    :##  OMM  ##:     ##
-    +#:    +##:   :##+     :#+
-     +#:    '+#####+’     :#+
-      :##:     ':::’     :##:
-        '+##+:.     .:+##+’
-            ':++***++:’
-      &lt; CONNECT / CREATE / CHECK &gt;</pre></section>
-<section class="providers" aria-label="Provider setup"><article class="featured"><small>01 / PRIORITY</small><h2>OpenCode Zen ↗</h2><p>Catalog OpenCode từ provider OMM hiện có. Model miễn phí phụ thuộc danh mục và quyền upstream.</p><a href="/admin/model_config">[ SETUP OPENCODE ]</a></article><article><small>02 / DISCOVERY</small><h2>OpenRouter</h2><p>Nhận diện gợi ý từ model ID <code>:free</code>. Vẫn có quota và điều kiện tài khoản.</p><a href="/admin/model_config">[ CONFIGURE ]</a></article><article><small>03 / MORE CLOUD</small><h2>Groq · Cerebras</h2><p>Dùng provider đã cấu hình. Free tier không đồng nghĩa mọi model đều miễn phí.</p><a href="/admin/model_config">[ CONFIGURE ]</a></article></section>
-<section class="lab"><div class="connection"><p class="eyebrow">01 / CONNECT TO OMM</p><h2>Bring your catalog.</h2><label for="apiKey">OMM model API key <small>Không phải Admin key / provider key</small></label><input id="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Chỉ cần nếu model API bật xác thực"><p class="muted">Key chỉ giữ trong bộ nhớ của tab; xóa khi tab bị ẩn. Provider key được cấu hình phía server.</p><button id="load">[ LOAD LIVE MODELS ]</button><p id="cooldown" role="status" class="muted">COOLDOWN / Không có reset hint đang chờ.</p><label for="filter">Lọc model</label><input id="filter" type="search" placeholder="opencode, :free, model…"><label class="check"><input id="freeOnly" type="checkbox"> Chỉ ID có hậu tố :free (gợi ý, không bảo đảm)</label><label for="model">Model trên server</label><select id="model" disabled><option>Chưa tải catalog</option></select><p id="count" class="muted">Không có danh sách model giả hoặc tự điền.</p></div><form id="promptForm"><p class="eyebrow">02 / ONE REAL REQUEST</p><h2>Make something small.</h2><label for="prompt">Prompt <small>Tối đa 8.000 ký tự</small></label><textarea id="prompt" maxlength="8000" rows="6" required placeholder="Ví dụ: Viết một hàm TypeScript kiểm tra URL HTTPS và ba test case."></textarea><p class="muted">Prompt được gửi tới model cloud bạn chọn. Không gửi secret hoặc code nhạy cảm khi chưa kiểm tra chính sách dữ liệu.</p><label class="check"><input id="stream" type="checkbox"> Stream text (SSE alpha): xem từng phần; chỉ hoàn tất khi có terminal event.</label><label class="check"><input id="consent" type="checkbox" required> Tôi đồng ý gửi prompt tới provider đã chọn; request có thể tính phí. Preview yêu cầu strict routing: không dùng model fallback của OMM.</label><div class="actions"><button id="send" type="submit" disabled>[ SEND PROMPT ↗ ]</button><button id="stop" type="button" disabled>[ CANCEL ]</button><button id="clear" type="button">[ CLEAR ]</button></div><p id="status" role="status" aria-live="polite">READY / Chờ kết nối catalog thật.</p></form></section>
-<section class="output"><div class="output-head"><h2>[ RESPONSE / PLAIN TEXT ]</h2><span id="timing">NO REQUEST YET</span></div><div class="actions"><button id="copy" type="button" disabled>[ COPY TEXT ]</button><button id="download" type="button" disabled>[ DOWNLOAD .TXT ]</button></div><p id="exportStatus" role="status" class="muted"></p><pre id="response" tabindex="0">Phản hồi thật sẽ xuất hiện ở đây. Không chạy tool hoặc lệnh do model trả về.</pre></section>
-<footer>Preview dùng /v1/models + /v1/chat/completions của OMM hiện tại. JSON hoặc SSE text · 60s timeout · Client không retry/rotation · Không lưu lịch sử. Strict routing: tắt configured model fallback của OMM cho request này.<br>Đây là model playground, chưa phải adapter browser session của OpenCode hay Freebuff. Chỉ endpoint được phép sử dụng.</footer>
-</main><script type="module" src="/admin/assets/__FCC_VERSION__/cloud_lab.js"></script>
-</body></html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>OMM · Cloud Models Preview</title>
+    <link rel="stylesheet" href="/admin/assets/__FCC_VERSION__/workspace.css" />
+    <link rel="stylesheet" href="/admin/assets/__FCC_VERSION__/cloud_lab.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to cloud models</a>
+    <div class="console-shell">
+      <aside class="console-sidebar" aria-label="OMM workspace">
+        <a class="console-brand" href="/admin" aria-label="OMM control plane"
+          ><span class="brand-symbol" aria-hidden="true">[m]</span
+          ><span>OMM<span class="brand-caption">Oh My Molik</span></span></a
+        >
+        <div class="workspace-label">
+          <span class="workspace-monogram" aria-hidden="true">W</span
+          ><span
+            >Control workspace<small>Server-managed environment</small></span
+          >
+        </div>
+        <nav class="console-nav" aria-label="Workspace navigation">
+          <p>WORKSPACE</p>
+          <a href="/admin/code"
+            ><span class="nav-symbol" aria-hidden="true">&gt;_</span>Code
+            sessions</a
+          >
+          <a href="/admin/cloud-lab" aria-current="page"
+            ><span class="nav-symbol" aria-hidden="true">{ }</span>Cloud
+            models<span class="nav-tag">Alpha</span></a
+          >
+          <p>CONFIGURATION</p>
+          <a href="/admin/model_config"
+            ><span class="nav-symbol" aria-hidden="true">::</span>Providers
+            &amp; models</a
+          >
+          <a href="/admin/integrations"
+            ><span class="nav-symbol" aria-hidden="true">+/</span
+            >Integrations</a
+          >
+          <a href="/admin/setup"
+            ><span class="nav-symbol" aria-hidden="true">[+]</span>Toolchain
+            setup</a
+          >
+        </nav>
+        <div class="sidebar-note">
+          <span class="small-label">BUILT FOR YOUR WORKFLOW</span>
+          <p>Your tools. Your permissions.<br />Nothing installed silently.</p>
+        </div>
+        <div class="sidebar-footer">
+          <span class="brand-dot" aria-hidden="true"></span>OMM
+          <code>v__FCC_VERSION__</code>
+        </div>
+      </aside>
+      <div class="console-body">
+        <header class="console-topbar">
+          <div class="breadcrumbs">
+            <a href="/admin">Workspace</a><span aria-hidden="true">/</span
+            ><span>Cloud models</span>
+          </div>
+          <span class="status-badge">Alpha preview</span>
+        </header>
+
+        <main id="main-content" tabindex="-1">
+          <div class="page-intro">
+            <div>
+              <h1>Cloud models</h1>
+              <p>One prompt. One chosen model. A clear view of the response.</p>
+            </div>
+            <a class="quiet-link" href="/admin/model_config"
+              >Configure providers ↗</a
+            >
+          </div>
+          <div class="boundary-notice">
+            <span class="notice-icon" aria-hidden="true">i</span>
+            <p>
+              <strong>Your model, your decision.</strong> Uses configured OMM
+              providers with strict model routing. Requests may incur charges.
+              No automatic model switching or retries.
+            </p>
+            <span class="text-tag">CLOUD FIRST</span>
+          </div>
+          <div class="cloud-layout">
+            <section class="model-panel" aria-labelledby="modelHeading">
+              <div class="cloud-panel-heading">
+                <h2 id="modelHeading">Model connection</h2>
+                <span class="outline-badge">OpenCode first</span>
+              </div>
+              <div class="model-fields">
+                <label for="apiKey"
+                  >OMM model API key
+                  <span class="field-optional">If required</span></label
+                ><input
+                  id="apiKey"
+                  type="password"
+                  autocomplete="off"
+                  spellcheck="false"
+                  aria-describedby="keyHelp"
+                  placeholder="Not your admin or provider key"
+                />
+                <p id="keyHelp" class="field-help">
+                  Kept in this tab only and cleared when hidden. Provider
+                  credentials stay on the server.
+                </p>
+                <button id="load" class="primary-button" type="button">
+                  Load live models <span aria-hidden="true">↓</span>
+                </button>
+                <div class="model-divider"></div>
+                <label for="filter">Find a model</label
+                ><input
+                  id="filter"
+                  type="search"
+                  placeholder="Provider or model name…"
+                /><label class="checkbox-field"
+                  ><input id="freeOnly" type="checkbox" /><span
+                    >Show IDs ending in :free<small
+                      >An ID hint—not a pricing or quota guarantee.</small
+                    ></span
+                  ></label
+                ><label for="model">Selected model</label
+                ><select id="model" disabled>
+                  <option value="">Load your catalog first</option>
+                </select>
+                <p id="count" class="field-help">
+                  No models loaded. This page never invents a model catalog.
+                </p>
+              </div>
+              <div class="cooldown-panel">
+                <span class="small-label">RATE LIMIT STATUS</span>
+                <p id="cooldown" role="status">
+                  No provider reset hint is pending.
+                </p>
+              </div>
+              <div class="provider-note">
+                <p>Connect before you create.</p>
+                <span>OpenCode Zen · OpenRouter · Groq · Cerebras</span
+                ><a href="/admin/model_config">Manage providers →</a>
+              </div>
+            </section>
+            <div class="cloud-work-area">
+              <form id="promptForm" class="prompt-panel">
+                <div class="cloud-panel-heading">
+                  <h2>Try a prompt</h2>
+                  <span class="outline-badge">Text only</span>
+                </div>
+                <div class="prompt-fields">
+                  <label for="prompt"
+                    >What would you like to make?<span class="field-optional"
+                      >8,000 characters max</span
+                    ></label
+                  ><textarea
+                    id="prompt"
+                    maxlength="8000"
+                    rows="7"
+                    required
+                    aria-describedby="promptHelp"
+                    placeholder="Write a TypeScript function that validates HTTPS URLs, with three test cases."
+                  ></textarea>
+                  <p id="promptHelp" class="field-help">
+                    Sent to your chosen cloud provider. Check its data policy
+                    before sharing sensitive code.
+                  </p>
+                  <label class="checkbox-field"
+                    ><input id="stream" type="checkbox" /><span
+                      >Stream the response<small
+                        >Experimental SSE. Partial text is not a completed
+                        answer.</small
+                      ></span
+                    ></label
+                  ><label class="checkbox-field consent-field"
+                    ><input id="consent" type="checkbox" required /><span
+                      >I agree to send this prompt to the selected
+                      provider.<small
+                        >Charges may apply. OMM’s configured cross-model
+                        fallbacks are disabled for this request.</small
+                      ></span
+                    ></label
+                  >
+                  <div class="prompt-actions">
+                    <button
+                      id="send"
+                      class="primary-button"
+                      type="submit"
+                      disabled
+                    >
+                      Send prompt <span aria-hidden="true">↑</span></button
+                    ><button
+                      id="stop"
+                      class="secondary-button"
+                      type="button"
+                      disabled
+                    >
+                      Cancel request</button
+                    ><button id="clear" class="text-button" type="button">
+                      Clear tab
+                    </button>
+                  </div>
+                  <p id="status" role="status" aria-live="polite">
+                    READY / Load a catalog to begin.
+                  </p>
+                </div>
+              </form>
+              <section class="response-panel" aria-labelledby="responseHeading">
+                <div class="cloud-panel-heading">
+                  <h2 id="responseHeading">Response</h2>
+                  <div class="response-actions">
+                    <button
+                      id="copy"
+                      class="text-button"
+                      type="button"
+                      disabled
+                    >
+                      Copy text</button
+                    ><button
+                      id="download"
+                      class="text-button"
+                      type="button"
+                      disabled
+                    >
+                      Download .txt
+                    </button>
+                  </div>
+                </div>
+                <div class="response-meta">
+                  <span class="small-label">PLAIN TEXT · NO TOOL EXECUTION</span
+                  ><span id="timing">No request yet</span>
+                </div>
+                <pre id="response" tabindex="0">
+Your response will appear here.
+
+Choose a model, write a prompt, and send when you’re ready.</pre>
+                <p id="exportStatus" role="status" class="export-status"></p>
+              </section>
+            </div>
+          </div>
+          <footer class="cloud-footer">
+            <p>
+              <strong>A model playground, not a coding-session adapter.</strong>
+              OpenCode / Freebuff browser sessions are not connected here. Use
+              authorized provider access only.
+            </p>
+            <span
+              >60s timeout · No history saved · Cancel may not stop upstream
+              billing</span
+            >
+          </footer>
+        </main>
+      </div>
+    </div>
+    <script
+      type="module"
+      src="/admin/assets/__FCC_VERSION__/workspace_shell.js"
+    ></script>
+    <script
+      type="module"
+      src="/admin/assets/__FCC_VERSION__/cloud_lab.js"
+    ></script>
+  </body>
+</html>

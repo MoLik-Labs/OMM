@@ -168,3 +168,17 @@ code units, không phải token bill. Copy/download chỉ lấy text response, k
 kèm key/prompt. Partial text có thể còn sau lỗi: kiểm tra status trước khi sử dụng.
 Clear xóa output đang giữ và vô hiệu hóa copy/download; không xóa file đã tải hoặc
 clipboard hệ điều hành. Hủy client không bảo đảm upstream ngừng tính phí.
+
+
+## Workspace interface update (English)
+
+Cloud Lab and Optional Setup now share the OMM workspace shell and tokens.
+The model panel, prompt composer and response area replace the old oversized
+hero. UI copy is English, while existing strict routing/consent/cancel/cooldown
+contracts remain. Destination, credential and consent controls lock during an
+active request and unlock on completion/failure. No automatic model switching,
+installation, quota bypass or replay was added.
+
+Validation: 21 Node tests; Chromium source UI with mocked JSON/SSE and 429;
+shared Setup regression checks; desktop/mobile axe scans. Supported Python 3.14
+server E2E/API asset contracts await CI. See `setup-design-system.md` for scope.

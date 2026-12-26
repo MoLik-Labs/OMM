@@ -2758,11 +2758,35 @@ def test_cloud_lab_page_and_versioned_assets() -> None:
     assert "Cloud Models Preview" in page.text
     assert "__FCC_VERSION__" not in page.text
     assert page.headers["cache-control"] == "no-store"
-    for name in ("cloud_lab.css", "cloud_lab.js", "cloud_lab_client.js"):
+    for name in (
+        "workspace.css",
+        "workspace_shell.js",
+        "cloud_lab.css",
+        "cloud_lab.js",
+        "cloud_lab_client.js",
+    ):
         assert (
             client.get(f"/admin/assets/{package_version()}/{name}").status_code == 200
         )
     assert (
         client.get(f"/admin/assets/{package_version()}/cloud_lab.html").status_code
+        == 404
+    )
+
+
+def test_setup_and_cloud_pages_share_versioned_workspace_assets() -> None:
+    client = _local_client(create_test_app())
+    for path in ("/admin/setup", "/admin/cloud-lab"):
+        page = client.get(path)
+        assert page.status_code == 200
+        assert "__FCC_VERSION__" not in page.text
+        for asset in ("workspace.css", "workspace_shell.js"):
+            assert f"/admin/assets/{package_version()}/{asset}" in page.text
+    for asset in ("setup_center.css", "setup_center.js"):
+        assert (
+            client.get(f"/admin/assets/{package_version()}/{asset}").status_code == 200
+        )
+    assert (
+        client.get(f"/admin/assets/{package_version()}/workspace.html").status_code
         == 404
     )
