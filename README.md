@@ -39,6 +39,14 @@ On Render, coding processes and project folders live on the server; a browser
 cannot directly execute a harness or edit folders on your own computer.
 See the [harness-platform roadmap](docs/ohmymolik/harness-platform-plan.vi.md).
 
+### Task workflow preparation (advisory)
+
+Prepare Plan, Build, Code, Debug, Review and other task recipes with bounded
+resource profiles, without invoking a model or changing permissions. The
+[workflow preparation guide](docs/ohmymolik/workflow-preparation.md) includes the
+offline CLI, admin API and integration limitations. These recipes are not yet
+execution-ready browser modes.
+
 ### Optional language setup — manual installation only
 
 OMM includes a read-only setup planner for ten language/toolchain families.

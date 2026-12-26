@@ -35,8 +35,10 @@ from oh_my_molik.core.version import package_version
 
 from .dependencies import get_services
 from .ports import ApiServices
+from .workflow_routes import router as workflow_router
 
 router = APIRouter()
+router.include_router(workflow_router)
 
 STATIC_DIR = Path(__file__).resolve().parent / "admin_static"
 PACKAGE_ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"

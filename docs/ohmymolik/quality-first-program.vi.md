@@ -181,3 +181,24 @@ pass in an isolated Python 3.11 run (not the complete Python 3.14 server suite).
 Targeted static checks pass. New server-backed browser tests are committed but
 not run locally: the current sandbox lacks a browser runtime. CI confirmation
 is required before calling the web setup integration release-ready.
+
+
+## Implementation update — workflow registry and preparation
+
+A pure versioned registry now contains ten task recipes and four resource
+profiles. A stdin-based offline CLI prepares task JSON without model/tool calls.
+The admin router also exposes catalog/preparation endpoints with strict payloads;
+no run, permission change, install or task persistence occurs. Budgets are
+bounded advisory values, not enforced quotas or verified model capabilities.
+See [workflow preparation](workflow-preparation.md) for the full contract.
+
+57 workflow unit/CLI cases pass locally, including all 40 recipe/profile pairs.
+With setup/CLI and admin access checks, the targeted isolated suite is 74 passes.
+The supported-runtime route suite is committed but requires CI: local Python
+3.11/Pydantic cannot evaluate standard TypedDict response models used by the
+Python 3.14 application. Static checking passed; runtime success is not claimed.
+CI for the preceding setup commit was still queued at the last check.
+
+Next: confirm CI, then capability/permission resolution and explicit UI preview;
+only later connect execution and real token accounting. Do not label these
+recipes as enforced read-only or completed specialized harness modes.

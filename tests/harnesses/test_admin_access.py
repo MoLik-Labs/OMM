@@ -26,6 +26,8 @@ async def test_requires_admin_token_but_keeps_liveness_public() -> None:
             "/admin",
             "/admin/setup",
             "/admin/api/setup/catalog",
+            "/admin/api/workflows",
+            "/admin/api/workflows/prepare",
             "/admin/api/status",
             "/admin/api/code/sessions",
         ):
@@ -169,6 +171,8 @@ async def test_read_token_only_allows_explicit_snapshot_routes() -> None:
         for path in (
             "/admin",
             "/admin/api/config",
+            "/admin/api/workflows",
+            "/admin/api/workflows/prepare",
             "/admin/api/code/events",
             "/admin/api/code/bootstrap",
             SESSION_PATH + "/files",
@@ -179,6 +183,7 @@ async def test_read_token_only_allows_explicit_snapshot_routes() -> None:
         for method in ("POST", "PUT", "PATCH", "DELETE", "OPTIONS"):
             for path in (
                 "/admin/api/code/sessions",
+                "/admin/api/workflows/prepare",
                 SESSION_PATH,
                 SESSION_PATH + "/files",
             ):

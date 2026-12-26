@@ -1,0 +1,107 @@
+# OMM workflow preparation — recipes, not execution modes
+
+This increment adds a versioned registry, offline preparation CLI and admin API.
+It does **not** change coding-session permissions, send a model request, execute
+tools, install dependencies or enforce a token quota. Existing session permission
+modes (`config`, `ask`, `auto_review`, `full_access`) remain separate and unchanged.
+
+## Available recipes
+
+| ID | Purpose |
+| --- | --- |
+| `plan` | Scope work, constraints, tests and rollback without changing files |
+| `build` | Inspect targets, implement approved changes, build and smoke-test |
+| `code` | Acceptance criteria, test-first patch and diff review |
+| `debug` | Reproduce, identify root cause, apply a regression-tested fix |
+| `review` | Evidence-backed findings without editing files |
+| `test` | Meaningful test oracles, boundaries and failure coverage |
+| `refactor` | Preserve characterized behavior across a focused structural change |
+| `docs` | Verify sources, instructions, links and capability claims |
+| `performance` | Baseline, profile and compare repeated representative workloads |
+| `research` | Pinned sources, licensing, uncertainties and bounded experiments |
+
+These are recipes, not proof that every harness supports or enforces each task.
+Migration, release and incident workflows remain roadmap work. A Plan recipe's
+instruction not to edit is guidance, **not a read-only sandbox**. A future executor
+must check actual tool capabilities and permissions independently.
+
+## Offline usage
+
+From the source checkout, with a Python interpreter:
+
+```sh
+printf 'Investigate the failing parser test\n' | python3 scripts/omm_workflow_plan.py --workflow debug --profile economy
+```
+
+In PowerShell:
+
+```powershell
+'Investigate the failing parser test' | python scripts/omm_workflow_plan.py --workflow debug --profile economy
+```
+
+Task text is read from stdin (up to 8,000 characters), not a task command-line
+argument. Output is JSON containing the task, recipe, advisory budget and warnings.
+Treat stdout/files as potentially sensitive; do not upload task content to logs.
+No provider credentials are needed. Unknown recipes/profiles fail explicitly.
+
+## Resource profiles
+
+| Profile | Preferred input cap | Preferred output cap | Context reserve |
+| --- | ---: | ---: | ---: |
+| `economy` | 4,000 | 1,024 | 1,024 |
+| `balanced` | 12,000 | 2,048 | 1,024 |
+| `deep` | 24,000 | 4,096 | 1,024 |
+| `local-expanded` | 65,536 | 16,384 | 1,024 |
+
+Preparation clamps these preferences against caller-supplied `context_window`
+and `max_output_tokens`. Defaults are conservative inputs to planning (32,768
+and 8,192), **not discovered model capabilities**. Local-expanded can therefore
+be clamped below its preferred sizes. Model limits, host RAM and available disk
+remain real constraints; this is not an unlimited setting or automatic local
+provider selection.
+
+Input cap must eventually include instructions, history, tool results and task.
+No tokenizer or automatic context compression is implemented here. No token
+savings are claimed. A future executor must measure/tokenize the final context,
+reserve for tools and enforce limits before forwarding requests.
+
+## Admin API
+
+- `GET /admin/api/workflows`: schema version 1, ten recipes, four profiles,
+  `execution_enabled: false`.
+- `POST /admin/api/workflows/prepare`: accepts `workflow`, `profile`, `task`,
+  `context_window`, `max_output_tokens`; returns a prepared recipe, never a run ID.
+- Successful responses use `Cache-Control: no-store`.
+- Payload is strict and forbids extra fields. Attempts to pass `permission`,
+  `execute`, `auto_install`, credentials or provider selection are rejected.
+- Unknown choices/invalid task content are 400. Field/type validation uses the
+  application's established validation envelope (the isolated FastAPI router
+  uses FastAPI's 422 default).
+- Existing admin credentials and same-origin mutation policy apply when configured.
+  The restricted snapshot reader credential does not acquire access to these APIs.
+  No new unauthenticated bypass is introduced. Compatibility deployments without
+  admin protection remain unprotected; configure the admin token and trusted TLS.
+
+The response includes the submitted task. Task content is data, not trusted policy.
+These APIs are not connected to a workflow-selection UI or coding-session
+execution yet. Nothing is persisted by this module.
+
+## Verification and integration gates
+
+The registry was test-first: the new tests failed on the missing module, then
+57 unit/CLI cases passed after implementation. All 40 recipe/profile combinations
+are checked against constrained model limits. Mutation isolation, invalid limits,
+local bounds and stdin handling are covered.
+
+Admin route tests are committed for catalog/preparation, strict payload validation,
+unknown choices and task repr privacy. Local Python 3.11 cannot run these route
+tests with the registry's standard-library TypedDict response models: Pydantic
+requires Python >=3.12 for that form. The supported Python 3.14 CI must confirm
+these tests. Targeted static checking passes; do not interpret it as runtime proof.
+
+Next gates:
+1. Green supported-runtime API and existing application CI.
+2. Capability-aware resolver, including deny behavior for unavailable tools.
+3. Explicit UI selection/preview, with permissions shown separately.
+4. Executor integration with actual token accounting, cancellation and approval.
+5. End-to-end golden tasks before advertising execution-ready specialized modes.
