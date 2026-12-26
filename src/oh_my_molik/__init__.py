@@ -1,1 +1,1 @@
-"""Free Claude Code package."""
+"""Oh My Molik package."""

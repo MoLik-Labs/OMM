@@ -37,7 +37,7 @@ export default defineConfig({
     }] }),
   },
   integrations: [starlight({
-    title: 'FCC Docs',
+    title: 'Oh My Molik',
     defaultLocale: 'root',
     locales: {
       root: { label: 'English', lang: 'en' },

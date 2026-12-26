@@ -114,7 +114,7 @@ class CodexAppServer:
                 {
                     "clientInfo": {
                         "name": "oh_my_molik",
-                        "title": "Free Claude Code",
+                        "title": "Oh My Molik",
                         "version": package_version(),
                     },
                     "capabilities": {

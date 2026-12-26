@@ -36,6 +36,7 @@ from .code_sessions_sqlite import SQLiteCodeStore
 from .codex_app_server import CodexHarnessFactory
 from .codex_catalog import CodexModelCatalogPublisher
 from .configuration import ConfigurationService
+from .hermes_harness import HermesHarnessFactory
 from .provider_manager import ProviderRuntimeManager
 from .sqlite_database import SQLiteDatabase
 from .web_tools.client import HTTPWebToolsClient
@@ -82,6 +83,9 @@ def build_asgi_app(
     code_service = CodeService(
         SQLiteCodeStore(database),
         CodexHarnessFactory(provider_manager),
+        engines={"hermes": HermesHarnessFactory(provider_manager)}
+        if os.environ.get("OMM_EXPERIMENTAL_HERMES") == "1"
+        else None,
     )
     runtime = ApplicationRuntime(
         provider_manager,
@@ -100,7 +104,14 @@ def build_asgi_app(
         web_tools=HTTPWebToolsClient(),
         code=code_service,
     )
-    return RuntimeASGIApp(create_app(services), runtime)
+    return RuntimeASGIApp(
+        create_app(
+            services,
+            admin_token=os.environ.get("OMM_ADMIN_TOKEN"),
+            read_token=os.environ.get("OMM_READ_TOKEN"),
+        ),
+        runtime,
+    )
 
 
 def _load_openai_provider(*, auth: OpenAIAuthManager) -> ProviderFactory:

@@ -2,7 +2,7 @@
 
 import json
 from collections.abc import Mapping
-from typing import Annotated, Any, cast
+from typing import Annotated, Any, Literal, cast
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
@@ -140,6 +140,7 @@ def _provider_resolver(lease: RequestRuntimeLease) -> ProviderResolver:
 async def create_chat_completion(
     request: Request,
     request_data: ChatRequest,
+    x_omm_route_mode: Literal["configured", "strict"] = Header(default="configured"),
     services: ApiServices = Depends(get_services),
     _auth=Depends(require_proxy_auth),
 ):
@@ -149,6 +150,7 @@ async def create_chat_completion(
         handler = ChatHandler(
             lease.settings,
             _provider_resolver(lease),
+            allow_fallbacks=x_omm_route_mode != "strict",
             generation_id=lease.generation_id,
             request_headers=request.headers,
             model_info_lookup=lease.model_info,

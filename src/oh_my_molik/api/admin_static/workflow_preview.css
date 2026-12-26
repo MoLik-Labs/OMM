@@ -1,0 +1,281 @@
+/* Read-only workflow browser; uses shared workspace tokens and shell. */
+.recipe-layout {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.recipe-library,
+.recipe-details,
+.recipe-budget {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  overflow: hidden;
+  min-width: 0;
+}
+.recipe-panel-heading {
+  padding: 20px 23px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.recipe-panel-heading h2 {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  margin: 0;
+}
+.recipe-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  width: 100%;
+  padding: 14px 23px;
+  border: 0;
+  border-bottom: 1px solid #29312b;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  font-size: 12px;
+}
+.recipe-choice:last-child {
+  border-bottom: 0;
+}
+.recipe-choice:hover {
+  background: var(--surface-raised);
+}
+.recipe-choice[aria-pressed="true"] {
+  background: #283528;
+  color: var(--accent);
+}
+.recipe-choice small {
+  font: 10px var(--mono);
+  color: var(--subtle);
+}
+.recipe-choice[aria-pressed="true"] small {
+  color: #aebfa6;
+}
+.recipe-empty {
+  font-size: 12px;
+  line-height: 1.9;
+  color: var(--muted);
+  margin: 0;
+  padding: 26px 23px;
+}
+.recipe-work-area {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+.recipe-placeholder {
+  border: 1px dashed #3b493d;
+  border-radius: 9px;
+  padding: 32px;
+  background: #141a16;
+}
+.placeholder-glyph {
+  font: 26px var(--mono);
+  color: var(--accent);
+  display: block;
+  margin-bottom: 24px;
+}
+.recipe-placeholder h2 {
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  margin: 0 0 12px;
+}
+.recipe-placeholder p {
+  font-size: 12px;
+  line-height: 1.9;
+  color: var(--muted);
+  max-width: 65ch;
+  margin: 0;
+}
+#workflowSteps {
+  padding: 2px 24px 0 49px;
+  margin: 14px 0 16px;
+}
+#workflowSteps li {
+  padding: 13px 0 13px 9px;
+  font-size: 13px;
+  line-height: 1.9;
+  max-width: 75ch;
+}
+#workflowSteps li::marker {
+  color: var(--accent);
+  font: 11px var(--mono);
+}
+.recipe-deliverable {
+  border-top: 1px solid var(--line);
+  padding: 21px 24px;
+}
+.recipe-deliverable h3 {
+  font-size: 12px;
+  font-weight: 550;
+  margin: 0 0 8px;
+}
+.recipe-deliverable p {
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--muted);
+  margin: 0;
+  max-width: 70ch;
+}
+.budget-content {
+  padding: 22px 24px;
+}
+.budget-content label {
+  display: block;
+  font-size: 12px;
+  margin-bottom: 9px;
+}
+.budget-content select {
+  width: 100%;
+  height: 42px;
+  padding: 0 12px;
+  background: var(--canvas);
+  border: 1px solid #465349;
+  border-radius: 5px;
+  color: var(--text);
+  font-size: 12px;
+}
+.budget-values {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 23px 0;
+}
+.budget-values div {
+  border-right: 1px solid var(--line);
+  padding-right: 12px;
+}
+.budget-values div:last-child {
+  border: 0;
+  padding-right: 0;
+}
+.budget-values dt {
+  font-size: 11px;
+  color: var(--subtle);
+  margin-bottom: 7px;
+}
+.budget-values dd {
+  margin: 0;
+  font: 20px var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.budget-note {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.9;
+  margin: 12px 0 0;
+  max-width: 78ch;
+}
+#localBudgetWarning {
+  color: var(--accent);
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.recipe-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+#workflowStatus {
+  font: 10px/1.9 var(--mono);
+  color: var(--muted);
+  max-width: 65ch;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1150px) {
+  .recipe-layout {
+    grid-template-columns: 210px minmax(0, 1fr);
+    gap: 18px;
+  }
+  .recipe-panel-heading {
+    padding: 18px;
+  }
+  .recipe-choice {
+    padding: 14px 18px;
+  }
+  .budget-content {
+    padding: 20px;
+  }
+  .budget-values {
+    gap: 10px;
+  }
+  .budget-values dt {
+    font-size: 10px;
+  }
+  .budget-values dd {
+    font-size: 18px;
+  }
+}
+@media (max-width: 740px) {
+  .recipe-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  #workflowList {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .recipe-choice {
+    border-bottom: 1px solid var(--line);
+    padding: 15px 18px;
+    gap: 8px;
+  }
+  .recipe-choice small {
+    font-size: 9px;
+  }
+  .recipe-placeholder {
+    padding: 25px;
+  }
+  .recipe-placeholder h2 {
+    font-size: 21px;
+  }
+  .recipe-actions .primary-button {
+    min-height: 44px;
+  }
+  .budget-values dt {
+    font-size: 10px;
+  }
+  .page-intro {
+    align-items: flex-start;
+  }
+  .page-intro .primary-button {
+    font-size: 10px;
+    gap: 10px;
+    padding: 10px;
+    min-height: 44px;
+    white-space: nowrap;
+  }
+  .recipe-panel-heading h2 {
+    font-size: 13px;
+  }
+  #workflowSteps {
+    padding-left: 40px;
+    padding-right: 20px;
+  }
+  #workflowSteps li {
+    font-size: 12px;
+  }
+}
+/* Registry text stays data, including long unbroken labels from future versions. */
+.recipe-choice span,
+#workflowTitle,
+#workflowSteps li,
+#workflowDeliverable,
+.budget-values dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

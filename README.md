@@ -26,9 +26,59 @@
   <em>Independent open-source project. Not affiliated with or endorsed by Anthropic. Claude and Claude Code are trademarks of Anthropic.</em>
 </p>
 
-Oh My Molik (OMM) is an open-source gateway that connects coding agents,
-editors and API clients to cloud or local model providers. Configure routing in
-the Admin UI, then use a supported launcher or one of the compatible APIs.
+Oh My Molik (OMM) is an open-source coding-harness project with the FCC model
+routing and compatibility layer integrated inside. Its web control plane manages
+providers and persistent Code sessions; compatible CLI launchers connect other
+coding harnesses to the same provider routing.
+
+**What runs today:** the supported Python runtime provides the web control plane,
+FCC-compatible APIs and Codex-backed browser Code sessions. Claude Code, OpenCode,
+Aider and other launchers are CLI integrations, not interchangeable browser
+session adapters yet. The standalone Rust harness remains experimental.
+On Render, coding processes and project folders live on the server; a browser
+cannot directly execute a harness or edit folders on your own computer.
+See the [harness-platform roadmap](docs/ohmymolik/harness-platform-plan.vi.md).
+
+### Task workflow preparation (advisory)
+
+Prepare Plan, Build, Code, Debug, Review and other task recipes with bounded
+resource profiles, without invoking a model or changing permissions. The
+[workflow preparation guide](docs/ohmymolik/workflow-preparation.md) includes the
+offline CLI, admin API and integration limitations. These recipes are not yet
+execution-ready browser modes. A read-only recipe browser is available at
+`/admin/workflows`: inspect steps and preferred budgets, then copy the checklist.
+It does not upload a task or start a run.
+
+### Optional language setup — manual installation only
+
+OMM includes a read-only setup planner for ten language/toolchain families.
+It detects project hints and provides official instructions; it never installs
+tools or executes project hooks. See [optional language setup](docs/ohmymolik/optional-language-setup.md).
+
+### Hermes engine integration (experimental, opt-in)
+
+[Hermes Agent by Nous Research](https://github.com/NousResearch/hermes-agent)
+(MIT) is credited as the upstream execution engine; OMM is not its author.
+The existing `fcc-hermes` launcher routes models through FCC. A new ACP client
+provides initialize/new/load/prompt/cancel and ordered session notifications,
+with unsupported permission requests cancelled by default. An opt-in browser
+adapter now connects Code sessions to Hermes through managed FCC model routing,
+streams text/tool updates, presents native permission choices and supports Stop.
+Enable it on the execution host with `OMM_EXPERIMENTAL_HERMES=1` before starting
+`fcc-server`; Hermes must be installed separately. This path still needs live
+validation against a pinned Hermes release; deterministic subprocess tests are
+not proof of live compatibility. Config mode only; reasoning overrides and
+native history deletion/reconciliation are not supported. It is not a sandbox.
+See the [operator checklist](docs/ohmymolik/hermes-web-operations.vi.md) before use.
+
+Code sessions also include a lazy workspace explorer and a UTF-8 text editor
+(up to 512 KiB/file), with revision-checked saves, per-tab draft recovery and
+file-to-prompt references. `.git`, symlinks and special files are not opened.
+Saving is blocked while that session is active; other sessions sharing its
+folder are not isolated. This is not yet a terminal/web IDE or remote runner.
+See the [long-term Hermes integration plan (Vietnamese)](docs/ohmymolik/hermes-integration-plan.vi.md)
+for engine routing, web workspace/terminal, remote runners, memory/skills,
+security gates, performance measurement and release criteria.
 
 This repository grew out of [MoLik-Labs/FCC](https://github.com/MoLik-Labs/FCC),
 a fork of [Alishahryar1/free-claude-code](https://github.com/Alishahryar1/free-claude-code);
@@ -108,7 +158,7 @@ Free-tier availability and limits are controlled by each provider and may change
 
 ## Deploy to Render
 
-Run the gateway on [Render](https://render.com) without installing anything
+Run the OMM coding harness on [Render](https://render.com) without installing anything
 local. Three equivalent one-click paths:
 
 1. **Deploy button** — click
@@ -120,17 +170,45 @@ local. Three equivalent one-click paths:
    `https://github.com/MoLik-Labs/OMM`.
 
 What you get: a Docker web service built from `Dockerfile` (pinned Python
-3.14.10, precompiled bytecode, non-root user), auto-deploys on every `main`
-change, health-checked at `/admin/api/status`, and reachable at
+3.14.10, precompiled bytecode, non-root user, pinned Codex browser-session
+runtime and Git), auto-deploys on every `main`
+change, health-checked at the minimal public `/health` endpoint, and reachable at
 `https://<your-service>.onrender.com`. Configure providers in the Admin UI
-after the first deploy.
+after the first deploy. Create a coding session with the server folder
+`/home/omm/workspace`. The image includes the existing Codex adapter, not an
+OpenCode browser adapter or optional language toolchains.
 
-> **Security:** a public Render URL exposes Admin and Code session endpoints
-> with no separate authentication boundary. Anyone with the URL can change
-> configuration and operate code sessions. Do not deploy to Render with
-> sensitive provider keys unless you protect the service behind Render's
-> additional access controls or your own gateway. Proxy Authentication
-> protects the proxy API only; see [remote access guidance](docs/oh-my-fox/remote-access.md).
+**Free Render is an ephemeral preview:** project files, native history and saved
+Admin configuration can be lost on restart/redeploy, and coding can exceed the
+free plan's memory. Export work and use explicitly configured persistent storage
+and a suitable paid plan for sustained use. No paid plan is provisioned for you.
+
+See the [Render/Docker runbook and verification gates](deploy/README.md) for
+setup, security, persistence limits, read-only smoke checks and remaining live
+provider/deployment tests. PR changes do not reach the default `main` Blueprint
+until merged. The new **Render container** CI check builds and boots the image;
+local contract tests alone are not evidence of a successful Render deployment.
+
+> **Security:** the updated blueprint generates separate `OMM_ADMIN_TOKEN`
+> (Admin), `OMM_READ_TOKEN` (limited read-only API), and `ANTHROPIC_AUTH_TOKEN`
+> (model API) secrets and enables model proxy authentication. The container
+> entrypoint now refuses missing/weak/reused credentials or disabled proxy auth.
+> Admin uses HTTP Basic (username `omm`, password = `OMM_ADMIN_TOKEN`) or
+> Bearer auth for automation. Retrieve/manage these values in Render's secret
+> environment settings, not in chat. Use HTTPS. `/admin/api/status` is protected;
+> `/health` is public liveness only. Existing services must explicitly sync/set
+> these variables and verify unauthorized Admin requests return 401; changing
+> this file does not retroactively secure an existing deployment.
+>
+> For native/source installations outside this container, omitting
+> `OMM_ADMIN_TOKEN` preserves legacy Admin behavior without this credential guard. Do **not** expose that mode publicly.
+> Model proxy authentication is still a separate setting. The guard is a first
+> layer, not a sandbox, rate limiter or multi-user identity system.
+
+See the [security, WebDAV, packaging and IPA roadmap (Vietnamese)](docs/ohmymolik/security-cloud-platform-plan.vi.md).
+WebDAV is planned, not implemented. An [iOS thin-client foundation](ios/README.md)
+now has a SwiftUI read-only UI and a simulator build target; a signed `.ipa` is
+not available yet. “Keyless” never means an anonymous remote execution server.
 
 ## Prebuilt releases
 
@@ -716,3 +794,61 @@ folder on any static host; there is no build step and no network call.
 ## License
 
 GNU Affero General Public License version 3 only (`AGPL-3.0-only`). See [LICENSE](LICENSE) for details.
+
+
+### Read-only remote clients
+
+Updated servers support an optional, distinct `OMM_READ_TOKEN` alongside
+`OMM_ADMIN_TOKEN` for native/mobile snapshot access without Admin write powers.
+New Render blueprints generate both independently; existing deployments need an
+explicit environment update. This credential can read all coding sessions and
+status metadata, not a single device/session. See
+[setup and security limitations](docs/ohmymolik/read-only-access.md).
+
+### Harness research credits
+
+Pinned source-only research checkouts now cover
+[OpenCode](https://github.com/anomalyco/opencode),
+[Oh My Pi](https://github.com/can1357/oh-my-pi) (Pi / Mario Zechner,
+Can Bölük and Stencil Labs), and
+[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DeepSeek AI).
+All three inspected revisions carry MIT licenses. See the
+[Vietnamese research notes, exact pins and optional local OpenCode profile](docs/ohmymolik/harness-research/README.vi.md).
+Cloning/source review does not establish a working OMM browser adapter or
+unlimited provider usage; local inference avoids cloud API quotas, not hardware
+or context limits. No quota-evasion or identity-rotation workflow is included.
+
+
+**Harness direction:** cloud-first, prioritizing OpenCode and authorized Freebuff
+access. Local AI is optional and opt-in, not an automatic fallback. See the
+[third-party Freebuff proxy review](docs/ohmymolik/harness-research/freebuff-review.vi.md)
+and [optional llama.cpp / Hugging Face setup notes](docs/ohmymolik/harness-research/llama-cpp-optional.vi.md).
+The proxy is reviewed as a reference, not installed, endorsed or integrated.
+
+### Cloud Models Preview — OpenCode first
+
+Open `/admin/cloud-lab` (also linked from Admin) for the experimental cloud model
+playground. It reads the existing OMM catalog, prioritizes OpenCode Zen, and can
+send one real prompt through configured providers. A `:free` suffix is a hint,
+not a guarantee of zero cost or unlimited quota. Provider keys stay server-side;
+the form only accepts the OMM model API credential when needed.
+
+See [setup, tests and limitations](docs/ohmymolik/cloud-models-preview.vi.md).
+This does not install an OpenCode browser-session adapter or Freebuff proxy.
+
+Additional gateway architecture reference:
+[decolua/9router](https://github.com/decolua/9router), reviewed at a pinned revision
+for model combos, quota visibility, transport handling and tool-output filtering.
+See the [scoped research notes](docs/ohmymolik/harness-research/9router-review.vi.md).
+The Optional Setup and Cloud Lab workspaces also study 9Router’s navigation and surface hierarchy,
+with a distinct OMM implementation. See the [design scope and verification](docs/ohmymolik/setup-design-system.md).
+No upstream proxy is installed or integrated by this source review; token savings
+and unlimited-availability claims have not been independently verified.
+
+### Long-term coding and debugging execution plan
+
+The [Vietnamese SUPER LONG coding/debug plan](docs/ohmymolik/super-long-coding-debug-plan.vi.md)
+tracks source-review coverage, current CI failures, OpenCode adapter gates, cloud
+routing/cooldowns, real PTY isolation, team security, WebDAV, iOS signing, optional
+llama.cpp/Hugging Face setup, packaging and release verification. Planned work is
+explicitly separated from implemented/tested capabilities.

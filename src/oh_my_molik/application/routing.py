@@ -125,8 +125,9 @@ class RoutedTokenCountRequest:
 class ModelRouter:
     """Resolve incoming Claude model names to configured provider/model pairs."""
 
-    def __init__(self, settings: Settings):
+    def __init__(self, settings: Settings, *, allow_fallbacks: bool = True):
         self._settings = settings
+        self._allow_fallbacks = allow_fallbacks
 
     def resolve(self, claude_model_name: str) -> ResolvedModelRoute:
         (
@@ -194,6 +195,8 @@ class ModelRouter:
     def _fallback_targets(
         self, primary: ProviderModelTarget
     ) -> tuple[ProviderModelCandidate, ...]:
+        if not self._allow_fallbacks:
+            return ()
         configured = tuple(
             ProviderModelCandidate(
                 self._target_from_ref(entry.model, entry.api_key_number),

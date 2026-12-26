@@ -1,0 +1,74 @@
+"""Fail-closed defaults for the deliberately public-capable coding container.
+
+Native/source installations retain their existing entrypoint. This container
+entrypoint installs nothing, creates no credentials and never prints a secret.
+"""
+
+import os
+import secrets
+import sys
+from collections.abc import Mapping
+
+from oh_my_molik.application.admin_credentials import validate_admin_token
+
+
+def validate_environment(environment: Mapping[str, str]) -> None:
+    credentials = [
+        environment.get(key)
+        for key in (
+            "OMM_ADMIN_TOKEN",
+            "ANTHROPIC_AUTH_TOKEN",
+            "OMM_READ_TOKEN",
+        )
+    ]
+    if not credentials[0] or not credentials[1]:
+        raise ValueError(
+            "Set separate OMM_ADMIN_TOKEN and ANTHROPIC_AUTH_TOKEN secrets before starting the coding container"
+        )
+    for token in credentials:
+        try:
+            validate_admin_token(token)
+        except ValueError as exc:
+            raise ValueError(
+                "Container credentials must each contain 32-256 URL-safe ASCII characters"
+            ) from exc
+    for index, token in enumerate(credentials):
+        if token is not None and any(
+            other is not None and secrets.compare_digest(token, other)
+            for other in credentials[index + 1 :]
+        ):
+            raise ValueError(
+                "Admin, model API and optional read-only credentials must be distinct"
+            )
+    if environment.get("PROXY_AUTH_ENABLED", "").lower() not in {
+        "true",
+        "1",
+        "yes",
+        "on",
+    }:
+        raise ValueError("PROXY_AUTH_ENABLED must be true for the coding container")
+    if environment.get("HOST", "0.0.0.0") != "0.0.0.0":
+        raise ValueError("The coding container must bind HOST=0.0.0.0")
+    try:
+        port = int(environment.get("PORT", "8082"))
+    except ValueError as exc:
+        raise ValueError("PORT must be an integer between 1 and 65535") from exc
+    if not 1 <= port <= 65535:
+        raise ValueError("PORT must be an integer between 1 and 65535")
+
+
+def main() -> int:
+    try:
+        validate_environment(os.environ)
+    except ValueError as exc:
+        print(f"OMM container refused startup: {exc}", file=sys.stderr)
+        return 1
+    try:
+        os.execvp("fcc-server", ["fcc-server"])
+    except OSError:
+        print("OMM container could not start its installed server", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

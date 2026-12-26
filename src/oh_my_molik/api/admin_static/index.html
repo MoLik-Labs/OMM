@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Oh My Molik Admin</title>
-    <link rel="icon" href="data:," />
+    <title>Oh My Molik · Harness Control</title>
+    <link rel="icon" href="/admin/assets/__FCC_VERSION__/app-icon.svg" />
     <link rel="stylesheet" href="/admin/assets/__FCC_VERSION__/admin.css" />
     <link rel="stylesheet" href="/admin/assets/__FCC_VERSION__/code_sessions.css" />
     <link rel="stylesheet" href="/admin/assets/__FCC_VERSION__/session_layout.css" />
@@ -25,9 +25,12 @@
           </a>
           <div>
             <h1>Oh My Molik</h1>
-            <p>Server Control · v__FCC_VERSION__</p>
+            <p>Harness Control · v__FCC_VERSION__</p>
           </div>
         </div>
+        <a href="/admin/workflows" class="cloud-lab-link">[ WORKFLOW RECIPES / PREVIEW ↗ ]</a>
+        <a href="/admin/setup" class="cloud-lab-link">[ OPTIONAL SETUP / MANUAL INSTALL ↗ ]</a>
+        <a href="/admin/cloud-lab" class="cloud-lab-link">[ CLOUD MODELS / PREVIEW ↗ ]</a>
         <nav id="sectionNav" class="section-nav" aria-label="Admin views"></nav>
         <div class="appearance-control">
           <label for="appearanceTheme">Appearance</label>
@@ -82,7 +85,7 @@
               <div class="section-heading">
                 <div>
                   <h3>VS Code Chat</h3>
-                  <p>Use FCC models in VS Code's built-in chat and agent mode.</p>
+                  <p>Use OMM models in VS Code's built-in chat and agent mode.</p>
                 </div>
               </div>
               <p id="vscodeChatIntegrationMessage" class="message-area" role="status" hidden></p>
@@ -285,6 +288,8 @@
     <script src="/admin/assets/__FCC_VERSION__/model_combobox.js"></script>
     <script src="/admin/assets/__FCC_VERSION__/api_key_editor.js"></script>
     <script src="/admin/assets/__FCC_VERSION__/session_ui.js"></script>
+    <script src="/admin/assets/__FCC_VERSION__/code_session_state.js"></script>
+    <script src="/admin/assets/__FCC_VERSION__/code_workflow_picker.js"></script>
     <script src="/admin/assets/__FCC_VERSION__/code_sessions.js"></script>
     <script src="/admin/assets/__FCC_VERSION__/admin.js"></script>
   </body>

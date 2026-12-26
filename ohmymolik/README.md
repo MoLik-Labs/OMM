@@ -2,9 +2,12 @@
 
 <img src="brand/molik-mark.svg" alt="" width="80" height="80">
 
-**An independent developer-agent project by MoLik Labs, in development.**
-Previously called Oh My Fox, it is being built in Rust. FCC remains the separate
-Python gateway; this rename does not change FCC's streaming or remote support.
+**The native harness component of Oh My Molik, by MoLik Labs.**
+Oh My Molik integrates the FCC routing/compatibility layer in the supported
+Python runtime and web control plane. This directory contains the experimental
+Rust-native harness, not a separate replacement product. Existing `fcc-*`
+commands remain compatible. Browser Code sessions currently use Codex; the Rust
+harness is not yet an execution adapter for that UI.
 
 ## Current status
 

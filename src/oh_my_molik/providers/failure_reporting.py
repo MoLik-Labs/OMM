@@ -34,11 +34,19 @@ def finalize_provider_failure(
     provider stream already classified, for clients that speak its protocol.
     """
     remaining = 0
+    retry_not_before: float | None = None
     if isinstance(exc, ProviderRecoveryExhausted):
         exc, retry_not_before = exc.last_error, exc.retry_not_before
+        if retry_not_before is not None and not math.isfinite(retry_not_before):
+            retry_not_before = None
         if retry_not_before is not None:
             remaining = math.ceil(retry_not_before - time.monotonic())
     if isinstance(exc, ExecutionFailure):
+        if retry_not_before is not None:
+            retry_not_before = max(
+                retry_not_before, exc.retry_not_before or retry_not_before
+            )
+            exc = replace(exc, retry_not_before=retry_not_before)
         message = _with_cooldown(exc.message, remaining)
         if upstream_evidence:
             failure = replace(exc, message=message)
@@ -68,7 +76,15 @@ def finalize_provider_failure(
             or _describe_transport_error(exc, read_timeout_s=read_timeout_s),
             retryable=verdict.retryable,
         )
-    failure = replace(failure, message=_with_cooldown(failure.message, remaining))
+    failure = replace(
+        failure,
+        message=_with_cooldown(failure.message, remaining),
+        retry_not_before=max(
+            retry_not_before, failure.retry_not_before or retry_not_before
+        )
+        if retry_not_before is not None
+        else failure.retry_not_before,
+    )
     message = format_execution_failure_message(
         failure,
         extract_upstream_error_detail(exc),

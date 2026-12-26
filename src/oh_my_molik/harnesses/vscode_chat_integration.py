@@ -26,7 +26,7 @@ from oh_my_molik.harnesses.model_policy import (
     reasoning_levels,
 )
 
-_NAME = "Free Claude Code"
+_NAME = "Oh My Molik"
 _MARKER = "fccIntegration"
 
 
@@ -103,6 +103,8 @@ def configure(
     if not auth_token.strip():
         raise ValueError("FCC's managed token is required")
     name = group["name"] if group is not None else _NAME
+    if name == "Free Claude Code":
+        name = _NAME
     if any(
         g is not group and g.get("vendor") == "customendpoint" and g.get("name") == name
         for g in groups
@@ -115,6 +117,7 @@ def configure(
         groups.append(group)
     group.update(
         {
+            "name": name,
             "vendor": "customendpoint",
             _MARKER: "vscode",
             "apiType": "messages",

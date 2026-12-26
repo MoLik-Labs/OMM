@@ -150,6 +150,10 @@ async def test_code_library_has_one_harness_and_no_native_work_on_open(
     client, _, harness, _, _ = code_api
     bootstrap = await client.get("/admin/api/code/bootstrap")
     assert response_object(bootstrap)["harnesses"] == [{"id": "codex", "name": "Codex"}]
+    discovery = response_object(bootstrap)
+    entries = object_array(discovery["harness_catalog"])
+    assert [entry["id"] for entry in entries if entry["browser_sessions"]] == ["codex"]
+    assert object_payload(discovery["workspace"])["scope"] == "execution_host"
     session = await create_session(code_api)
     detail = await client.get(f"/admin/api/code/sessions/{session['id']}")
     assert detail.status_code == 200
@@ -388,3 +392,99 @@ async def test_folder_picker_only_opens_on_an_explicit_post(
     assert (await client.get("/admin/api/code/folder-picker")).status_code == 405
     assert (await client.get("/admin/code")).status_code == 200
     assert (await client.get("/admin/api/code/bootstrap")).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_workspace_upload_returns_real_path_and_never_overwrites(
+    code_api: tuple[httpx.AsyncClient, CodeService, FakeHarness, Path, FastAPI],
+) -> None:
+    client, _, _, folder, _ = code_api
+    session = await create_session(code_api)
+    url = f"/admin/api/code/sessions/{session['id']}/files"
+    first = await client.post(url, params={"name": "sample.py"}, content=b"print(1)")
+    assert first.status_code == 201
+    path = string_payload(response_object(first)["path"])
+    assert (folder / path).read_bytes() == b"print(1)"
+    second = await client.post(url, params={"name": "sample.py"}, content=b"print(2)")
+    assert second.status_code == 201
+    assert string_payload(response_object(second)["path"]) != path
+    assert (folder / path).read_bytes() == b"print(1)"
+    rejected = await client.post(url, params={"name": "../escape.py"}, content=b"bad")
+    assert rejected.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_workspace_upload_is_bounded(
+    code_api: tuple[httpx.AsyncClient, CodeService, FakeHarness, Path, FastAPI],
+) -> None:
+    client, _, _, _, _ = code_api
+    session = await create_session(code_api)
+    response = await client.post(
+        f"/admin/api/code/sessions/{session['id']}/files",
+        params={"name": "large.bin"},
+        content=b"x" * (8 * 1024 * 1024 + 1),
+    )
+    assert response.status_code == 413
+
+
+@pytest.mark.asyncio
+async def test_workspace_browse_edit_and_conflict(
+    code_api: tuple[httpx.AsyncClient, CodeService, FakeHarness, Path, FastAPI],
+) -> None:
+    client, _, _, folder, _ = code_api
+    (folder / "hello.txt").write_text("before", encoding="utf-8")
+    session = await create_session(code_api)
+    base = f"/admin/api/code/sessions/{session['id']}/workspace"
+    listing = await client.get(base)
+    assert listing.status_code == 200
+    assert any(
+        entry["name"] == "hello.txt"
+        for entry in object_array(response_object(listing)["entries"])
+    )
+    opened = await client.get(f"{base}/file", params={"path": "hello.txt"})
+    assert opened.status_code == 200
+    original = response_object(opened)
+    payload = {
+        "path": "hello.txt",
+        "content": "after",
+        "expected_revision": original["revision"],
+    }
+    saved = await client.put(f"{base}/file", json=payload)
+    assert saved.status_code == 200
+    assert (folder / "hello.txt").read_text() == "after"
+    stale = await client.put(f"{base}/file", json=payload | {"content": "stale"})
+    assert stale.status_code == 409
+    escaped = await client.get(f"{base}/file", params={"path": "../hello.txt"})
+    assert escaped.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_workspace_save_is_blocked_while_session_runs(
+    code_api: tuple[httpx.AsyncClient, CodeService, FakeHarness, Path, FastAPI],
+) -> None:
+    client, code, harness, folder, _ = code_api
+    (folder / "busy.txt").write_text("before", encoding="utf-8")
+    session = await create_session(code_api)
+    base = f"/admin/api/code/sessions/{session['id']}"
+    opened = response_object(
+        await client.get(f"{base}/workspace/file", params={"path": "busy.txt"})
+    )
+    run = await code.send(
+        string_payload(session["id"]),
+        str(uuid.uuid4()),
+        int_payload(session["revision"]),
+        "Work",
+        expected_epoch=code.epoch,
+    )
+    await asyncio.wait_for(harness.wait_inputs(1), 5)
+    blocked = await client.put(
+        f"{base}/workspace/file",
+        json={
+            "path": "busy.txt",
+            "content": "must not write",
+            "expected_revision": opened["revision"],
+        },
+    )
+    assert blocked.status_code == 409
+    assert (folder / "busy.txt").read_text() == "before"
+    await code.stop(string_payload(session["id"]), run.id)

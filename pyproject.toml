@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "oh-my-molik"
 dynamic = ["version"]
-description = "Local proxy connecting coding agents to OpenAI-compatible AI providers"
+description = "OMM coding harness and orchestration with integrated model-provider compatibility"
 readme = "README.md"
 license = "AGPL-3.0-only"
 license-files = ["LICENSE"]

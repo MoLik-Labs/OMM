@@ -22,6 +22,7 @@ from oh_my_molik.application.connected_accounts import (
 from oh_my_molik.application.errors import ApplicationError
 from oh_my_molik.application.model_catalog import read_model_catalog
 from oh_my_molik.application.model_metadata import ProviderModelRefreshResult
+from oh_my_molik.application.setup_inventory import SetupCatalog, setup_catalog
 from oh_my_molik.config.admin.custom_providers import CustomProviderMutation
 from oh_my_molik.config.admin.manifest import FIELD_BY_KEY
 from oh_my_molik.config.errors import ConfigConflictError
@@ -34,8 +35,10 @@ from oh_my_molik.core.version import package_version
 
 from .dependencies import get_services
 from .ports import ApiServices
+from .workflow_routes import router as workflow_router
 
 router = APIRouter()
+router.include_router(workflow_router)
 
 STATIC_DIR = Path(__file__).resolve().parent / "admin_static"
 PACKAGE_ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"
@@ -50,10 +53,22 @@ _ADMIN_ASSET_FILENAMES = frozenset(
     {
         "admin.css",
         "admin.js",
+        "cloud_lab.css",
+        "setup_center.js",
+        "setup_center.css",
+        "workspace.css",
+        "workspace_shell.js",
+        "workflow_preview.css",
+        "workflow_preview.js",
+        "workflow_preview_client.js",
+        "cloud_lab.js",
+        "cloud_lab_client.js",
         "form_controls.js",
         "app-icon.svg",
         "code_sessions.css",
         "code_sessions.js",
+        "code_session_state.js",
+        "code_workflow_picker.js",
         "session_layout.css",
         "session_ui.js",
         "model_combobox.js",
@@ -113,6 +128,38 @@ def admin_page_response() -> HTMLResponse:
 @router.get("/admin/integrations", include_in_schema=False)
 def admin_page():
     return admin_page_response()
+
+
+@router.get("/admin/cloud-lab", include_in_schema=False)
+def cloud_lab_page() -> HTMLResponse:
+    template = _asset_path("cloud_lab.html").read_text(encoding="utf-8")
+    return HTMLResponse(
+        template.replace(_ADMIN_ASSET_VERSION_PLACEHOLDER, package_version())
+    )
+
+
+@router.get("/admin/workflows", include_in_schema=False)
+def workflow_preview_page() -> HTMLResponse:
+    template = _asset_path("workflow_preview.html").read_text(encoding="utf-8")
+    return HTMLResponse(
+        template.replace(_ADMIN_ASSET_VERSION_PLACEHOLDER, package_version()),
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.get("/admin/setup", include_in_schema=False)
+def setup_center_page() -> HTMLResponse:
+    template = _asset_path("setup_center.html").read_text(encoding="utf-8")
+    return HTMLResponse(
+        template.replace(_ADMIN_ASSET_VERSION_PLACEHOLDER, package_version()),
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.get("/admin/api/setup/catalog")
+def get_setup_catalog(response: Response) -> SetupCatalog:
+    response.headers["Cache-Control"] = "no-store"
+    return setup_catalog()
 
 
 @router.get("/admin/assets/{version}/{filename:path}", include_in_schema=False)

@@ -1,0 +1,372 @@
+/* Cloud Lab components. Shared workspace tokens and navigation live in workspace.css. */
+.cloud-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.78fr) minmax(0, 1.55fr);
+  gap: 24px;
+  align-items: start;
+}
+.model-panel,
+.prompt-panel,
+.response-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  min-width: 0;
+  overflow: hidden;
+}
+.cloud-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 23px;
+  border-bottom: 1px solid var(--line);
+}
+.cloud-panel-heading h2 {
+  font-size: 14px;
+  letter-spacing: -0.015em;
+  font-weight: 600;
+  margin: 0;
+}
+.model-fields,
+.prompt-fields {
+  padding: 22px 23px;
+}
+.model-fields label:not(.checkbox-field),
+.prompt-fields label:not(.checkbox-field) {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 12px;
+  margin-bottom: 9px;
+  font-weight: 500;
+}
+.field-optional {
+  color: var(--subtle);
+  font: 10px var(--mono);
+  font-weight: 400;
+}
+.model-fields input:not([type="checkbox"]),
+.model-fields select,
+.prompt-fields textarea {
+  width: 100%;
+  min-width: 0;
+  background: var(--canvas);
+  border: 1px solid #465349;
+  border-radius: 5px;
+  color: var(--text);
+  padding: 11px;
+  font: 12px var(--sans);
+  min-height: 41px;
+}
+.model-fields input::placeholder,
+.prompt-fields textarea::placeholder {
+  color: #95a297;
+  opacity: 1;
+}
+.model-fields select {
+  font: 11px var(--mono);
+  text-overflow: ellipsis;
+  padding-right: 8px;
+}
+.model-fields .primary-button {
+  margin-top: 18px;
+  width: 100%;
+}
+.field-help {
+  color: var(--subtle);
+  font-size: 11px;
+  line-height: 1.8;
+  margin: 9px 0 0;
+}
+.model-divider {
+  border-top: 1px solid var(--line);
+  margin: 25px 0 22px;
+}
+.checkbox-field {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 21px 0;
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.7;
+  cursor: pointer;
+}
+.checkbox-field input {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  margin: 3px 0 0;
+}
+.checkbox-field small {
+  display: block;
+  color: var(--subtle);
+  font-size: 11px;
+  line-height: 1.75;
+  margin-top: 3px;
+}
+.cooldown-panel {
+  background: #161c18;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  padding: 19px 23px;
+}
+.cooldown-panel p {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.8;
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+}
+.provider-note {
+  padding: 20px 23px;
+}
+.provider-note p {
+  font-size: 12px;
+  margin: 0 0 7px;
+  font-weight: 500;
+}
+.provider-note span {
+  font-size: 11px;
+  line-height: 1.8;
+  color: var(--subtle);
+  display: block;
+}
+.provider-note a {
+  font-size: 11px;
+  color: var(--accent);
+  display: inline-block;
+  margin-top: 14px;
+  min-height: 24px;
+}
+.provider-note a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.cloud-work-area {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+.prompt-fields textarea {
+  resize: vertical;
+  min-height: 164px;
+  line-height: 1.9;
+  font: 12px/1.9 var(--mono);
+  caret-color: var(--accent);
+}
+.consent-field {
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+  margin-top: 20px;
+}
+.prompt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 24px;
+}
+.secondary-button,
+.text-button {
+  min-height: 40px;
+  font: 500 11px var(--sans);
+  border-radius: 5px;
+  padding: 9px 13px;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.secondary-button {
+  background: transparent;
+  border: 1px solid #4e5d51;
+  color: var(--text);
+}
+.secondary-button:hover:not(:disabled) {
+  background: var(--surface-raised);
+}
+.text-button {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+}
+.text-button:hover:not(:disabled) {
+  background: var(--surface-raised);
+  color: var(--text);
+}
+#status {
+  color: var(--accent);
+  font: 10px/1.8 var(--mono);
+  margin: 18px 0 0;
+  overflow-wrap: anywhere;
+}
+.response-actions {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.response-actions .text-button {
+  font-size: 10px;
+  min-height: 32px;
+  padding: 5px 9px;
+}
+.response-panel .cloud-panel-heading {
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+.response-meta {
+  padding: 15px 23px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+  border-bottom: 1px solid #29312b;
+}
+.response-meta .small-label {
+  font-size: 9px;
+}
+#timing {
+  font: 9px/1.7 var(--mono);
+  color: var(--subtle);
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+#response {
+  font: 12px/1.9 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+  padding: 23px;
+  min-height: 180px;
+  max-height: 620px;
+  overflow: auto;
+  background: #141916;
+  color: #c6d1c8;
+  scrollbar-width: thin;
+  scrollbar-color: #465349 transparent;
+}
+.export-status {
+  font-size: 10px;
+  line-height: 1.8;
+  color: var(--muted);
+  padding: 0 23px;
+  margin: 0;
+}
+.export-status:not(:empty) {
+  padding-top: 12px;
+  padding-bottom: 12px;
+  border-top: 1px solid var(--line);
+}
+.cloud-footer {
+  border-top: 1px solid var(--line);
+  padding: 23px 0 30px;
+  margin-top: 32px;
+  color: var(--subtle);
+  font-size: 10px;
+  line-height: 1.9;
+}
+.cloud-footer p {
+  margin: 0 0 7px;
+  max-width: 100ch;
+}
+.cloud-footer strong {
+  color: var(--muted);
+  font-weight: 500;
+}
+.cloud-footer > span {
+  font: 9px/1.8 var(--mono);
+}
+@media (min-width: 1500px) {
+  .cloud-layout {
+    grid-template-columns: minmax(280px, 0.75fr) minmax(0, 1.6fr);
+  }
+}
+@media (max-width: 1150px) {
+  .cloud-layout {
+    gap: 18px;
+    grid-template-columns: minmax(250px, 0.9fr) minmax(0, 1.25fr);
+  }
+  .cloud-panel-heading,
+  .model-fields,
+  .prompt-fields,
+  .cooldown-panel,
+  .provider-note {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+  .cloud-panel-heading {
+    gap: 8px;
+  }
+  .response-actions .text-button {
+    font-size: 9px;
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+  .response-meta {
+    padding: 14px 18px;
+  }
+}
+@media (max-width: 1050px) and (min-width: 901px) {
+  .cloud-layout {
+    grid-template-columns: 1fr;
+  }
+  .model-panel {
+    max-width: none;
+  }
+}
+@media (max-width: 740px) {
+  .cloud-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  .cloud-work-area {
+    gap: 20px;
+  }
+  .model-fields,
+  .prompt-fields {
+    padding: 20px;
+  }
+  .cloud-panel-heading {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+  .checkbox-field {
+    font-size: 12px;
+  }
+  .checkbox-field small {
+    font-size: 11px;
+  }
+  .prompt-actions .primary-button,
+  .prompt-actions .secondary-button {
+    min-height: 44px;
+  }
+  .response-actions .text-button {
+    font-size: 10px;
+    min-height: 40px;
+  }
+  .response-panel .cloud-panel-heading {
+    flex-wrap: wrap;
+  }
+  .page-intro .quiet-link {
+    white-space: normal;
+    max-width: 90px;
+  }
+  .cloud-footer {
+    font-size: 10px;
+  }
+  .cloud-footer > span {
+    font-size: 9px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .secondary-button,
+  .text-button {
+    transition: none;
+  }
+}

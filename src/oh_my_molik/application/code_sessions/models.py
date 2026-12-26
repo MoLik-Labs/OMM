@@ -29,7 +29,7 @@ class CodeSession(Record):
     model: str
     reasoning_effort: str | None = None
     mode: CodeMode = "config"
-    harness: Literal["codex"] = "codex"
+    harness: Literal["codex", "hermes"] = "codex"
     title: str = "New code session"
     auto_title: bool = True
     native_thread_id: str | None = None

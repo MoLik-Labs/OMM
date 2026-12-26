@@ -1795,8 +1795,10 @@ def control_feed(page: Page):
         addEventListener(type, listener, ...options) {
           return super.addEventListener(type, event => {
             if (this.isCode && window.dropCodeEvents?.includes(type)) return;
-            if (this.isCode && type === 'feed.ready')
+            if (this.isCode && type === 'feed.ready') {
+              window.lastCodeReady = JSON.parse(event.data);
               window.replayCodeReady = () => listener(event);
+            }
             listener(event);
             if (this.isCode && type === 'run.updated')
               window.lastCodeRun = JSON.parse(event.data).run;
@@ -2294,3 +2296,507 @@ def test_code_composer_fits_viewport_and_preserves_focus(
         + visible_bounds(page.locator("#codeComposer"))["height"]
         <= height
     )
+
+
+def test_harness_directory_distinguishes_cli_from_browser_execution(
+    page: Page, admin_base_url: str, code_control: CodeControl
+):
+    page.goto(f"{admin_base_url}/admin/code")
+    directory = page.locator("#codeHarnessCatalog")
+    directory.locator("summary").click()
+    picker = page.get_by_role("combobox", name="Explore a harness", exact=True)
+    expect(picker.locator("option")).to_have_count(11)
+    picker.select_option("claude")
+    expect(directory).to_contain_text("browser session adapter is not implemented")
+    expect(directory.locator("code")).to_have_text("fcc-claude")
+    expect(directory).to_contain_text("Installation is not checked")
+    page.get_by_role("button", name="New code session", exact=True).click()
+    expect(
+        page.get_by_role("combobox", name="Harness", exact=True).locator("option")
+    ).to_have_count(1)
+    expect(page.get_by_role("dialog")).to_contain_text("not a folder on your device")
+    assert code_control.harness.connections == []
+
+
+def test_new_conversation_same_folder_preserves_original_draft(
+    page: Page, admin_base_url: str, tmp_path: Path, code_control: CodeControl
+):
+    original = create_session(page, admin_base_url, tmp_path)
+    page.get_by_role("textbox", name="Message", exact=True).fill("Keep this draft")
+    page.get_by_role("button", name="New session · same folder", exact=True).click()
+    expect(page.get_by_role("textbox", name="Folder", exact=True)).to_have_value(
+        str(tmp_path)
+    )
+    expect(page.get_by_role("dialog")).to_contain_text("share files")
+    page.get_by_role("button", name="Create session", exact=True).click()
+    expect(page).not_to_have_url(original)
+    expect(page.get_by_role("textbox", name="Message", exact=True)).to_have_value("")
+    page.goto(original)
+    expect(page.get_by_role("textbox", name="Message", exact=True)).to_have_value(
+        "Keep this draft"
+    )
+    assert code_control.harness.connections == []
+
+
+def test_browser_files_are_saved_in_workspace_and_added_to_draft(
+    page: Page, admin_base_url: str, tmp_path: Path
+):
+    create_session(page, admin_base_url, tmp_path)
+    composer = page.get_by_role("textbox", name="Message", exact=True)
+    composer.fill("Please inspect these files")
+    page.locator('input[type="file"]').set_input_files(
+        [
+            {
+                "name": "alpha.py",
+                "mimeType": "text/x-python",
+                "buffer": b"print('alpha')\n",
+            },
+            {"name": "beta.txt", "mimeType": "text/plain", "buffer": b"beta contents"},
+        ]
+    )
+    expect(page.get_by_text("Added beta.txt to workspace.", exact=True)).to_be_visible()
+    draft = composer.input_value()
+    assert draft.startswith("Please inspect these files\nFile: omm-upload-")
+    assert "alpha.py" in draft and "beta.txt" in draft
+    alpha = list(tmp_path.glob("omm-upload-*/alpha.py"))
+    beta = list(tmp_path.glob("omm-upload-*/beta.txt"))
+    assert len(alpha) == len(beta) == 1
+    assert alpha[0].read_bytes() == b"print('alpha')\n"
+    assert beta[0].read_bytes() == b"beta contents"
+    page.reload()
+    expect(composer).to_have_value(draft)
+
+
+def test_workspace_editor_saves_restores_draft_and_rejects_external_changes(
+    page: Page, admin_base_url: str, tmp_path: Path
+):
+    target = tmp_path / "hello.py"
+    target.write_bytes(b"print(1)\r\n")
+    create_session(page, admin_base_url, tmp_path)
+    workspace = page.locator("#codeWorkspace")
+    if not workspace.evaluate("node => node.open"):
+        workspace.locator(":scope > summary").click()
+    workspace.get_by_role("button", name="[FILE] hello.py", exact=True).click()
+    editor = workspace.get_by_role("textbox", name="File contents", exact=True)
+    expect(editor).to_have_value("print(1)\n")
+    editor.fill("print(2)\n")
+    page.reload()
+    if not workspace.evaluate("node => node.open"):
+        workspace.locator(":scope > summary").click()
+    workspace.get_by_role("button", name="[FILE] hello.py", exact=True).click()
+    expect(editor).to_have_value("print(2)\n")
+    workspace.get_by_role("button", name="Save file", exact=True).click()
+    expect(workspace.get_by_text("Saved on the server.", exact=True)).to_be_visible()
+    assert target.read_bytes() == b"print(2)\r\n"
+    target.write_text("external change", encoding="utf-8")
+    editor.fill("my unsaved work")
+    workspace.get_by_role("button", name="Save file", exact=True).click()
+    expect(workspace).to_contain_text("File changed on the server")
+    expect(editor).to_have_value("my unsaved work")
+    assert target.read_text() == "external change"
+    workspace.get_by_role(
+        "button", name="Review latest server / keep edits", exact=True
+    ).click()
+    expect(workspace.locator(".code-workspace-original")).to_have_text(
+        "external change"
+    )
+    expect(editor).to_have_value("my unsaved work")
+    accept = workspace.get_by_role(
+        "button", name="Accept compared revision / keep edits", exact=True
+    )
+    expect(accept).to_be_enabled()
+    page.once("dialog", lambda dialog: dialog.accept())
+    accept.click()
+    # Accepting is not a write and does not replace editor text.
+    expect(accept).to_be_disabled()
+    expect(editor).to_have_value("my unsaved work")
+    assert target.read_text() == "external change"
+    target.write_text("changed again", encoding="utf-8")
+    workspace.get_by_role("button", name="Save file", exact=True).click()
+    expect(workspace).to_contain_text("File changed on the server")
+    expect(editor).to_have_value("my unsaved work")
+    workspace.get_by_role(
+        "button", name="Review latest server / keep edits", exact=True
+    ).click()
+    expect(workspace.locator(".code-workspace-original")).to_have_text("changed again")
+    page.once("dialog", lambda dialog: dialog.accept())
+    accept.click()
+    workspace.get_by_role("button", name="Save file", exact=True).click()
+    expect(workspace.get_by_text("Saved on the server.", exact=True)).to_be_visible()
+    assert target.read_text(encoding="utf-8") == "my unsaved work"
+    page.set_viewport_size({"width": 1440, "height": 1000})
+    page.screenshot(path="test-results/workspace-editor-desktop.png", full_page=True)
+    page.set_viewport_size({"width": 390, "height": 844})
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    page.screenshot(path="test-results/workspace-editor-mobile.png", full_page=True)
+
+
+def test_workspace_open_state_survives_epoch_resynchronization(
+    page: Page, admin_base_url: str, tmp_path: Path
+) -> None:
+    control_feed(page)
+    (tmp_path / "hello.py").write_text("print(1)\n", encoding="utf-8")
+    create_session(page, admin_base_url, tmp_path)
+    workspace = page.locator("#codeWorkspace")
+    workspace.locator(":scope > summary").click()
+    expect(
+        workspace.get_by_role("button", name="[FILE] hello.py", exact=True)
+    ).to_be_visible()
+    # A fresh server epoch rebuilds the shell; UI disclosure must not be lost.
+    page.evaluate("""() => {
+      const data = {...window.lastCodeReady, epoch: 'workspace-epoch-regression'};
+      window.codeFeed.dispatchEvent(new MessageEvent('feed.ready', {data: JSON.stringify(data)}));
+    }""")
+    expect(workspace).to_have_attribute("open", "")
+    expect(
+        workspace.get_by_role("button", name="[FILE] hello.py", exact=True)
+    ).to_be_visible()
+
+
+def test_harness_directory_stays_open_after_epoch_resynchronization(
+    page: Page, admin_base_url: str
+) -> None:
+    control_feed(page)
+    page.goto(f"{admin_base_url}/admin/code")
+    directory = page.locator("#codeHarnessCatalog")
+    directory.locator(":scope > summary").click()
+    picker = page.get_by_role("combobox", name="Explore a harness", exact=True)
+    expect(picker).to_be_visible()
+    page.evaluate("""() => {
+      const data = {...window.lastCodeReady, epoch: 'directory-epoch-regression'};
+      window.codeFeed.dispatchEvent(new MessageEvent('feed.ready', {data: JSON.stringify(data)}));
+    }""")
+    expect(directory).to_have_attribute("open", "")
+    expect(picker).to_be_visible()
+    picker.select_option("claude")
+    expect(directory.locator("code")).to_have_text("fcc-claude")
+
+
+@pytest.mark.parametrize("action", ["save", "type"])
+def test_pending_file_open_cannot_replace_newer_editor_state(
+    page: Page, admin_base_url: str, tmp_path: Path, action: str
+) -> None:
+    target = tmp_path / "hello.py"
+    target.write_text("original", encoding="utf-8")
+    (tmp_path / "other.py").write_text("other text", encoding="utf-8")
+    create_session(page, admin_base_url, tmp_path)
+    workspace = page.locator("#codeWorkspace")
+    workspace.locator(":scope > summary").click()
+    workspace.get_by_role("button", name="[FILE] hello.py", exact=True).click()
+    editor = workspace.get_by_role("textbox", name="File contents", exact=True)
+    expect(editor).to_have_value("original")
+    editor.fill("my edits")
+    reads: list[Route] = []
+    writes: list[Route] = []
+
+    def delay_file_requests(route: Route) -> None:
+        if route.request.method == "PUT":
+            writes.append(route)
+            page.evaluate("window.workspaceWriteHeld = true")
+        elif "other.py" in route.request.url:
+            reads.append(route)
+            page.evaluate("window.workspaceReadHeld = true")
+        else:
+            route.continue_()
+
+    page.route("**/workspace/file*", delay_file_requests)
+    workspace.get_by_role("button", name="[FILE] other.py", exact=True).click()
+    expect(workspace).to_contain_text("Opening other.py")
+    page.wait_for_function("window.workspaceReadHeld === true")
+    if action == "type":
+        editor.fill("newer unsaved edits")
+        reads[0].fulfill(
+            json={"path": "other.py", "content": "other text", "revision": "other-rev"}
+        )
+        expect(editor).to_have_value("newer unsaved edits")
+        expect(workspace.locator(".code-workspace-editor > code")).to_have_text(
+            "hello.py"
+        )
+        assert target.read_text(encoding="utf-8") == "original"
+        return
+    workspace.get_by_role("button", name="Save file", exact=True).click()
+    expect(workspace).to_contain_text("Saving file")
+    page.wait_for_function("window.workspaceWriteHeld === true")
+    # Both requests have left the browser; deliver the stale read during save.
+    expect(editor).to_be_disabled()
+    assert len(reads) == 1
+    assert len(writes) == 1
+    reads[0].fulfill(
+        json={"path": "other.py", "content": "other text", "revision": "other-rev"}
+    )
+    writes[0].continue_()
+    expect(workspace.get_by_text("Saved on the server.", exact=True)).to_be_visible()
+    expect(editor).to_have_value("my edits")
+    expect(workspace.locator(".code-workspace-editor > code")).to_have_text("hello.py")
+    assert target.read_text(encoding="utf-8") == "my edits"
+
+
+@pytest.mark.parametrize("failure", ("blocked", "quota"))
+def test_code_send_and_navigation_survive_unavailable_browser_storage(
+    page: Page,
+    admin_base_url: str,
+    tmp_path: Path,
+    code_control: CodeControl,
+    failure: str,
+):
+    if failure == "blocked":
+        page.add_init_script("""Object.defineProperty(window, 'sessionStorage', {
+          get() { throw new DOMException('Blocked for test', 'SecurityError'); }
+        });""")
+    else:
+        page.add_init_script("""const set = Storage.prototype.setItem;
+          Storage.prototype.setItem = function(key, value) {
+            if (key.startsWith('fcc.code.')) {
+              throw new DOMException('Quota for test', 'QuotaExceededError');
+            }
+            return set.call(this, key, value);
+          };""")
+    url = create_session(page, admin_base_url, tmp_path)
+    composer = page.get_by_role("textbox", name="Message", exact=True)
+    composer.fill("Keep my current-page draft")
+    expect(page.locator("#codeDraftWarning")).to_be_visible()
+    page.get_by_role("button", name="← Code sessions", exact=True).click()
+    # Select the existing conversation through its library card, not a page reload.
+    page.locator(".session-card").first.click()
+    expect(page).to_have_url(url)
+    expect(composer).to_have_value("Keep my current-page draft")
+    send(page, "Send without browser persistence")
+    connection = code_control.connection()
+    assert len(connection.inputs) == 1
+    assert connection.inputs[0][1] == "Send without browser persistence"
+    expect(composer).to_have_value("")
+    code_control.run(connection.finish("turn-1"))
+    expect(page.get_by_role("button", name="Send", exact=True)).to_be_visible()
+    page.evaluate("window.CodeSessions.refresh()")
+    assert len(connection.inputs) == 1
+
+
+def test_workflow_guidance_appends_only_after_preview_and_explicit_action(
+    page: Page, admin_base_url: str, tmp_path: Path, code_control: CodeControl
+):
+    requests: list[str] = []
+    catalog_requests: list[str] = []
+    page.on(
+        "request",
+        lambda request: (
+            catalog_requests.append(request.method)
+            if request.url.endswith("/admin/api/workflows")
+            else None
+        ),
+    )
+    page.on(
+        "request",
+        lambda request: (
+            requests.append(f"{request.method} {request.url}")
+            if request.method != "GET"
+            else None
+        ),
+    )
+    create_session(page, admin_base_url, tmp_path)
+    composer = page.get_by_role("textbox", name="Message", exact=True)
+    composer.fill("Debug this failing project")
+    mode = page.locator("#codeMode").input_value()
+    requests.clear()
+    panel = page.locator("#codeWorkflowPicker")
+    panel.locator("summary").click()
+    assert catalog_requests == []
+    expect(page.locator("#codeWorkflowAppend")).to_be_disabled()
+    page.locator("#codeWorkflowLoad").click()
+    page.locator("#codeWorkflowRecipe").select_option("debug")
+    expect(page.locator("#codeWorkflowPreview")).to_contain_text("OMM / Debug")
+    expect(page.locator("#codeWorkflowPreview")).to_contain_text(
+        "These budgets are not enforced."
+    )
+    expect(composer).to_have_value("Debug this failing project")
+    page.locator("#codeWorkflowAppend").click()
+    draft = composer.input_value()
+    assert draft.startswith("Debug this failing project\n\nOMM / Debug")
+    assert "No execution or permissions enabled." in draft
+    assert "These budgets are not enforced." in draft
+    expect(page.locator("#codeMode")).to_have_value(mode)
+    assert requests == []
+    assert catalog_requests == ["GET"]
+    assert code_control.harness.connections == []
+    page.get_by_role("button", name="Send", exact=True).click()
+    connection = code_control.connection()
+    assert len(connection.inputs) == 1
+    assert connection.inputs[0][1] == draft
+    expect(page.locator("#codeWorkflowAppend")).to_be_disabled()
+    code_control.run(connection.finish("turn-1"))
+    expect(page.locator("#codeWorkflowAppend")).to_be_enabled()
+    page.set_viewport_size({"width": 390, "height": 844})
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+def test_workflow_guidance_reload_failure_keeps_draft_but_clears_recipe(
+    page: Page, admin_base_url: str, tmp_path: Path, code_control: CodeControl
+):
+    create_session(page, admin_base_url, tmp_path)
+    composer = page.get_by_role("textbox", name="Message", exact=True)
+    composer.fill("My unsent task")
+    page.locator("#codeWorkflowPicker summary").click()
+    page.locator("#codeWorkflowLoad").click()
+    page.locator("#codeWorkflowRecipe").select_option("build")
+    expect(page.locator("#codeWorkflowAppend")).to_be_enabled()
+    page.route(
+        "**/admin/api/workflows",
+        lambda route: route.fulfill(status=500, body="private upstream details"),
+    )
+    page.locator("#codeWorkflowLoad").click()
+    expect(page.locator("#codeWorkflowStatus")).to_contain_text("Registry unavailable")
+    expect(page.locator("#codeWorkflowStatus")).not_to_contain_text("private")
+    expect(page.locator("#codeWorkflowAppend")).to_be_disabled()
+    expect(page.locator("#codeWorkflowPreview")).to_be_hidden()
+    expect(page.locator("#codeWorkflowRecipe")).to_be_disabled()
+    expect(composer).to_have_value("My unsent task")
+    assert code_control.harness.connections == []
+
+
+def test_upload_navigation_stops_remaining_batch_and_ignores_old_response(
+    page: Page, admin_base_url: str, tmp_path: Path, code_control: CodeControl
+):
+    url = create_session(page, admin_base_url, tmp_path)
+    session_id = url.rsplit("/", 1)[1]
+    page.evaluate("""() => {
+      const original = window.fetch;
+      window.uploadRequests = [];
+      window.fetch = async (url, options) => {
+        if (!String(url).includes('/files?')) return original(url, options);
+        window.uploadRequests.push(String(url));
+        const response = await original(url, options);
+        if (window.uploadRequests.length === 1) {
+          window.oldUploadSignal = options.signal;
+          window.oldUploadCaptured = true;
+          await new Promise(resolve => { window.releaseOldUpload = resolve; });
+        }
+        return response;
+      };
+    }""")
+    composer = page.locator("#codeComposer")
+    composer.fill("Original upload draft")
+    page.locator('input[type="file"]').set_input_files(
+        [
+            {"name": "first.txt", "mimeType": "text/plain", "buffer": b"first"},
+            {"name": "second.txt", "mimeType": "text/plain", "buffer": b"second"},
+        ]
+    )
+    page.wait_for_function("window.oldUploadCaptured === true")
+    page.get_by_role("button", name="← Code sessions", exact=True).click()
+    page.locator(f'#codeLibrary [data-id="{session_id}"]').click()
+    composer.fill("New view draft")
+    page.evaluate("""async () => {
+      window.releaseOldUpload();
+      await new Promise(resolve => setTimeout(resolve, 0));
+    }""")
+    assert page.evaluate("window.oldUploadSignal.aborted") is True
+    assert page.evaluate("window.uploadRequests.length") == 1
+    expect(composer).to_have_value("New view draft")
+    assert (
+        page.evaluate(
+            "id => JSON.parse(sessionStorage.getItem('fcc.code.' + id)).draft",
+            session_id,
+        )
+        == "New view draft"
+    )
+    assert len(list(tmp_path.glob("omm-upload-*/first.txt"))) == 1
+    assert list(tmp_path.glob("omm-upload-*/second.txt")) == []
+    assert code_control.harness.connections == []
+
+
+def test_confirmed_session_deletion_clears_browser_draft_state(
+    page: Page, admin_base_url: str, tmp_path: Path, code_control: CodeControl
+):
+    url = create_session(page, admin_base_url, tmp_path)
+    session_id = url.rsplit("/", 1)[1]
+    page.locator("#codeComposer").fill("Discard this draft with the deleted session")
+    assert page.evaluate(
+        "id => sessionStorage.getItem('fcc.code.' + id) !== null", session_id
+    )
+    delete_from_other_client(code_control, session_id)
+    expect(page).to_have_url(f"{admin_base_url}/admin/code")
+    assert (
+        page.evaluate("id => sessionStorage.getItem('fcc.code.' + id)", session_id)
+        is None
+    )
+
+
+def test_stream_updates_do_not_reparse_a_large_next_turn_draft(
+    page: Page, admin_base_url: str, tmp_path: Path, code_control: CodeControl
+):
+    create_session(page, admin_base_url, tmp_path)
+    send(page, "Start a small turn")
+    connection = code_control.connection()
+    draft = "next-turn-draft " * 20_000
+    page.locator("#codeComposer").fill(draft)
+    page.evaluate("""() => {
+      const original = JSON.parse;
+      window.largeDraftParses = 0;
+      window.restoreDraftParse = () => { JSON.parse = original; };
+      JSON.parse = (text, ...args) => {
+        if (typeof text === 'string' && text.length >= 200000) window.largeDraftParses++;
+        return original(text, ...args);
+      };
+    }""")
+
+    async def stream():
+        for index in range(25):
+            await connection.text("turn-1", "reply", f"Stream update {index}")
+
+    try:
+        code_control.run(stream())
+        expect(page.get_by_text("Stream update 24", exact=True)).to_be_visible()
+        assert page.evaluate("window.largeDraftParses") == 0
+        expect(page.locator("#codeComposer")).to_have_value(draft)
+    finally:
+        page.evaluate("window.restoreDraftParse()")
+    code_control.run(connection.finish("turn-1"))
+    expect(page.get_by_role("button", name="Send", exact=True)).to_be_enabled()
+
+
+@pytest.mark.parametrize(
+    "focus_target", ["composer", "directory", "deactivate", "collapse", "stay"]
+)
+def test_delayed_file_open_respects_current_focus(
+    page: Page, admin_base_url: str, tmp_path: Path, focus_target: str
+) -> None:
+    (tmp_path / "hello.py").write_text("original", encoding="utf-8")
+    create_session(page, admin_base_url, tmp_path)
+    workspace = page.locator("#codeWorkspace")
+    workspace.locator(":scope > summary").click()
+    reads: list[Route] = []
+
+    def hold_file(route: Route) -> None:
+        reads.append(route)
+        page.evaluate("window.workspaceFocusReadHeld = true")
+
+    page.route("**/workspace/file*", hold_file)
+    entry = workspace.get_by_role("button", name="[FILE] hello.py", exact=True)
+    entry.click()
+    expect(workspace).to_contain_text("Opening hello.py")
+    page.wait_for_function("window.workspaceFocusReadHeld === true")
+    assert len(reads) == 1
+    entry.focus()
+    if focus_target == "composer":
+        focus = page.locator("#codeComposer")
+        focus.fill("Keep typing here")
+    elif focus_target == "directory":
+        focus = workspace.get_by_role("textbox", name="Workspace directory", exact=True)
+        focus.fill("another-directory")
+    elif focus_target == "collapse":
+        focus = workspace.locator(":scope > summary")
+        focus.click()
+    else:
+        focus = entry
+        if focus_target == "deactivate":
+            page.evaluate("window.CodeSessions.deactivate()")
+    reads[0].fulfill(
+        json={"path": "hello.py", "content": "original", "revision": "rev-1"}
+    )
+    editor = workspace.get_by_role("textbox", name="File contents", exact=True)
+    expect(workspace.locator(".code-workspace-editor textarea")).to_have_value(
+        "original"
+    )
+    expect(editor if focus_target == "stay" else focus).to_be_focused()
+    if focus_target == "composer":
+        expect(focus).to_have_value("Keep typing here")
+    assert (tmp_path / "hello.py").read_text(encoding="utf-8") == "original"

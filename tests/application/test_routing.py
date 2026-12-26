@@ -575,3 +575,25 @@ def test_model_router_preserves_typed_error_for_unknown_mapped_provider(
     assert str(exc_info.value) == (
         f"Unknown provider_type: 'unknown'. Supported: '{supported}'"
     )
+
+
+@pytest.mark.parametrize("allow_fallbacks", [True, False])
+def test_request_route_can_disable_fallbacks_without_mutating_settings(
+    allow_fallbacks: bool,
+) -> None:
+    settings = Settings(
+        MODEL="opencode_zen/primary",
+        MODEL_FALLBACKS=(
+            ModelFallback(model="groq/backup"),
+            ModelFallback(model="ollama/local"),
+        ),
+    )
+    routed = ModelRouter(settings, allow_fallbacks=allow_fallbacks).resolve(
+        "opencode_zen/primary"
+    )
+    assert routed.primary.provider_model_ref == "opencode_zen/primary"
+    assert len(routed.fallbacks) == (2 if allow_fallbacks else 0)
+    assert settings.model_fallbacks is not None
+    assert len(settings.model_fallbacks) == 2
+    # Strict request must not affect a later ordinary request's configured policy.
+    assert len(ModelRouter(settings).resolve("opencode_zen/primary").fallbacks) == 2

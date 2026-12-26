@@ -2,7 +2,7 @@
 #   Ban suppressions and legacy annotations
 #   ruff-format, ruff-check, pyrefly
 #   Version policy
-#   pytest, playwright
+#   pytest, playwright, Render container
 # GitHub may prefix with the workflow name (e.g. "CI / ruff-format"); use the names the branch protection UI offers after a run.
 
 name: CI
@@ -26,6 +26,56 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  render-container:
+    name: Render container
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+      - name: Build the actual Render coding image
+        run: docker build --tag omm-render-ci .
+      - name: Reject unprotected container startup
+        run: |
+          trap 'docker rm -f omm-unprotected-probe >/dev/null 2>&1 || true' EXIT
+          set +e
+          timeout 15s docker run --rm --name omm-unprotected-probe --network none omm-render-ci
+          result=$?
+          set -e
+          test "$result" -eq 1
+      - name: Verify native coding protocol without network or credentials
+        run: |
+          docker run --rm --network none --entrypoint python \
+            --volume "$PWD/scripts/smoke_codex_runtime.py:/opt/omm-smoke-codex.py:ro" \
+            omm-render-ci /opt/omm-smoke-codex.py
+      - name: Boot protected service and verify deployment contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          export OMM_ADMIN_TOKEN="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+          export OMM_READ_TOKEN="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+          export ANTHROPIC_AUTH_TOKEN="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+          echo "::add-mask::$OMM_ADMIN_TOKEN"
+          echo "::add-mask::$OMM_READ_TOKEN"
+          echo "::add-mask::$ANTHROPIC_AUTH_TOKEN"
+          trap 'docker rm -f omm-render-smoke >/dev/null 2>&1 || true' EXIT
+          docker run --detach --name omm-render-smoke \
+            --publish 127.0.0.1:18082:8082 \
+            --health-interval 2s --health-start-period 1s --health-retries 30 \
+            --env PORT=8082 --env HOST=0.0.0.0 --env PROXY_AUTH_ENABLED=true \
+            --env OMM_ADMIN_TOKEN --env OMM_READ_TOKEN --env ANTHROPIC_AUTH_TOKEN \
+            omm-render-ci
+          python scripts/smoke_render.py --base-url http://127.0.0.1:18082 --wait-seconds 120
+          for attempt in $(seq 1 15); do
+            state="$(docker inspect --format '{{.State.Health.Status}}' omm-render-smoke)"
+            if [ "$state" = healthy ]; then break; fi
+            sleep 2
+          done
+          test "$state" = healthy
+
   no-suppressions-or-legacy-annotations:
     name: Ban suppressions and legacy annotations
     runs-on: ubuntu-latest
@@ -157,6 +207,9 @@ jobs:
           cache: npm
           cache-dependency-path: docs/site/package-lock.json
 
+      - name: Cloud model preview client tests
+        run: node --test tests/browser/cloud_lab.test.mjs tests/browser/setup_center.test.mjs tests/browser/workflow_preview.test.mjs tests/browser/code_session_state.test.mjs
+
       - name: Install documentation dependencies
         run: npm ci --prefix docs/site
 
@@ -172,10 +225,15 @@ jobs:
       - name: Run pytest
         run: >-
           uv run --locked pytest -c pyproject.toml -v --tb=short -o thread_dump_timeout=15 --durations=50
+          --junitxml="${{ runner.temp }}/omm-test-results.xml"
           --splits ${{ matrix.shards }} --group ${{ matrix.shard }}
           --splitting-algorithm=least_duration
           --store-durations --clean-durations
           --durations-path "${{ runner.temp }}/fcc-ci-timings/working/durations.json"
+
+      - name: Annotate test failures
+        if: failure()
+        run: uv run --locked python scripts/annotate_test_failures.py "${{ runner.temp }}/omm-test-results.xml"
 
       - name: Record shard timings
         run: uv run --locked python -m scripts.ci_timings record
@@ -241,6 +299,7 @@ jobs:
       - name: Run Playwright
         run: >-
           uv run --locked pytest e2e -c pyproject.toml -v --tb=short
+          --junitxml="${{ runner.temp }}/omm-test-results.xml"
           -o thread_dump_timeout=10 --durations=20
           --tracing=retain-on-failure --screenshot=only-on-failure
           --full-page-screenshot --output=test-results
@@ -248,6 +307,10 @@ jobs:
           --splitting-algorithm=least_duration
           --store-durations --clean-durations
           --durations-path "${{ runner.temp }}/fcc-ci-timings/working/durations.json"
+
+      - name: Annotate test failures
+        if: failure()
+        run: uv run --locked python scripts/annotate_test_failures.py "${{ runner.temp }}/omm-test-results.xml"
 
       - name: Record shard timings
         run: uv run --locked python -m scripts.ci_timings record
@@ -259,6 +322,15 @@ jobs:
           path: ${{ runner.temp }}/fcc-ci-timings/result/
           if-no-files-found: error
           retention-days: 30
+
+      - name: Upload workspace editor previews
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: workspace-preview-${{ runner.os }}-${{ runner.arch }}-${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: test-results/workspace-editor-*.png
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload Playwright failure artifacts
         if: failure()

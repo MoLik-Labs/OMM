@@ -1,16 +1,16 @@
 ---
-title: Hướng dẫn FCC
-description: Cài đặt, cấu hình và vận hành FCC an toàn.
+title: Hướng dẫn Oh My Molik
+description: Vận hành Oh My Molik, code session và lớp FCC tích hợp.
 ---
 
 [English guide](../) · [Markdown cho agent](guide.md) · [Tham khảo API](../reference/vi/) · [Bản lưu trước đây](../vi.html)
 
 <a id="overview"></a>
 
-FCC kết nối công cụ lập trình và ứng dụng API với nhà cung cấp mô hình đám mây hoặc cục bộ. Python là runtime được hỗ trợ; bản Go và Oh My Molik còn thử nghiệm.
+Oh My Molik tích hợp lớp routing FCC với web control plane cho code session và model provider. Python là runtime được hỗ trợ; browser session hiện dùng Codex. Các launcher harness khác là tích hợp CLI, chưa phải browser adapter. Native harness Rust và bản Go còn thử nghiệm. Khi dùng web từ xa, thư mục project thuộc server, không phải máy đang mở trình duyệt.
 
 <nav class="start-grid" aria-label="Bắt đầu tại đây">
-  <a href="#quickstart"><strong>Cài đặt FCC</strong><span>Khởi chạy bản fork.</span></a>
+  <a href="#quickstart"><strong>Cài đặt Oh My Molik</strong><span>Khởi chạy control plane và lớp FCC.</span></a>
   <a href="#clients"><strong>Kết nối công cụ</strong><span>Sử dụng agent và ứng dụng.</span></a>
   <a href="#security"><strong>Vận hành an toàn</strong><span>Hiểu cách truy cập từ xa.</span></a>
   <a href="#troubleshooting"><strong>Khắc phục sự cố</strong><span>Giải quyết lỗi thường gặp.</span></a>

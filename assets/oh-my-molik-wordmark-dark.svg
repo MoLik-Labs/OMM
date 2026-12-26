@@ -1,12 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="610" height="110" viewBox="0 0 610 110" role="img" aria-label="Oh My Molik">
-  <defs>
-    <linearGradient id="omm-acc-dark" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#66bb6a"/>
-      <stop offset="1" stop-color="#26c6da"/>
-    </linearGradient>
-  </defs>
-  <circle cx="52" cy="55" r="30" fill="none" stroke="url(#omm-acc-dark)" stroke-width="7"/>
-  <circle cx="52" cy="55" r="11" fill="url(#omm-acc-dark)"/>
-  <text x="104" y="69" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="42" font-weight="700" letter-spacing="1" fill="#f2f7f8">Oh My Molik</text>
-  <text x="106" y="92" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="500" letter-spacing="4" fill="#9fc4cc">AGENT GATEWAY</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="610" height="110" viewBox="0 0 610 110" role="img" aria-label="Oh My Molik — coding harness, FCC inside">
+<rect x="4" y="15" width="80" height="80" fill="#071316" stroke="#9cebd5"/>
+<g fill="none" stroke="#9cebd5" stroke-width="4"><path d="M22 36H15V74H22M66 36H73V74H66M31 69V42L44 56L57 42V69"/></g>
+<text x="104" y="58" font-family="Courier New,monospace" font-size="37" font-weight="700" fill="#e5f5f2">Oh My Molik<tspan fill="#9cebd5">_</tspan></text>
+<text x="106" y="84" font-family="Courier New,monospace" font-size="13" letter-spacing="2" fill="#9cebd5">CODING HARNESS / FCC INSIDE</text></svg>

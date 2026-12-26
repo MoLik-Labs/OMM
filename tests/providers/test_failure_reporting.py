@@ -895,3 +895,36 @@ def test_recovery_rewrap_preserves_selected_cause_and_deadline(
     copied = ProviderRecoveryExhausted(first)
     assert copied.last_error is cause
     assert copied.retry_not_before == deadline
+
+
+def test_finalized_failure_keeps_selected_recovery_deadline() -> None:
+    import time
+
+    deadline = time.monotonic() + 3600
+    error = ProviderRecoveryExhausted(
+        _http_status_error(429, "limited"), retry_not_before=deadline
+    )
+    failure = finalize_provider_failure(
+        error, provider_name="TEST", read_timeout_s=1, request_id="req_hint"
+    )
+    assert failure.retry_not_before == deadline
+    again = finalize_provider_failure(
+        failure, provider_name="TEST", read_timeout_s=1, request_id="req_hint"
+    )
+    assert again.retry_not_before == deadline
+
+
+def test_finalization_never_shortens_an_existing_canonical_deadline() -> None:
+    import time
+
+    deadline = time.monotonic() + 3600
+    original = ExecutionFailure(
+        FailureKind.RATE_LIMIT, 429, "limited", False, retry_not_before=deadline
+    )
+    failure = finalize_provider_failure(
+        ProviderRecoveryExhausted(original, retry_not_before=deadline - 60),
+        provider_name="TEST",
+        read_timeout_s=1,
+        request_id="req_hint",
+    )
+    assert failure.retry_not_before == deadline

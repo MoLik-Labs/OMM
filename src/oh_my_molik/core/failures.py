@@ -29,6 +29,7 @@ class ExecutionFailure(Exception):
     message: str
     retryable: bool
     stream_context: StreamFailureContext | None = None
+    retry_not_before: float | None = None
 
     def __post_init__(self) -> None:
         Exception.__init__(self, self.message)
