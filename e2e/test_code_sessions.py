@@ -2751,3 +2751,52 @@ def test_stream_updates_do_not_reparse_a_large_next_turn_draft(
         page.evaluate("window.restoreDraftParse()")
     code_control.run(connection.finish("turn-1"))
     expect(page.get_by_role("button", name="Send", exact=True)).to_be_enabled()
+
+
+@pytest.mark.parametrize(
+    "focus_target", ["composer", "directory", "deactivate", "stay"]
+)
+def test_delayed_file_open_respects_current_focus(
+    page: Page, admin_base_url: str, tmp_path: Path, focus_target: str
+) -> None:
+    (tmp_path / "hello.py").write_text("original", encoding="utf-8")
+    create_session(page, admin_base_url, tmp_path)
+    workspace = page.locator("#codeWorkspace")
+    workspace.locator(":scope > summary").click()
+    reads: list[Route] = []
+
+    def hold_file(route: Route) -> None:
+        reads.append(route)
+        page.evaluate("window.workspaceFocusReadHeld = true")
+
+    page.route("**/workspace/file*", hold_file)
+    entry = workspace.get_by_role("button", name="[FILE] hello.py", exact=True)
+    entry.click()
+    expect(workspace).to_contain_text("Opening hello.py")
+    page.wait_for_function("window.workspaceFocusReadHeld === true")
+    assert len(reads) == 1
+    entry.focus()
+    if focus_target == "composer":
+        focus = page.locator("#codeComposer")
+        focus.fill("Keep typing here")
+    elif focus_target == "directory":
+        focus = workspace.get_by_role("textbox", name="Workspace directory", exact=True)
+        focus.fill("another-directory")
+    elif focus_target == "collapse":
+        focus = workspace.locator(":scope > summary")
+        focus.click()
+    else:
+        focus = entry
+        if focus_target == "deactivate":
+            page.evaluate("window.CodeSessions.deactivate()")
+    reads[0].fulfill(
+        json={"path": "hello.py", "content": "original", "revision": "rev-1"}
+    )
+    editor = workspace.get_by_role("textbox", name="File contents", exact=True)
+    expect(workspace.locator(".code-workspace-editor textarea")).to_have_value(
+        "original"
+    )
+    expect(editor if focus_target == "stay" else focus).to_be_focused()
+    if focus_target == "composer":
+        expect(focus).to_have_value("Keep typing here")
+    assert (tmp_path / "hello.py").read_text(encoding="utf-8") == "original"

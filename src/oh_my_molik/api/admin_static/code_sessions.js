@@ -1103,6 +1103,7 @@
       )
         return;
       const request = ++fileToken;
+      const focusOwner = document.activeElement;
       status.textContent = `Opening ${path}…`;
       try {
         const result = await api(
@@ -1134,7 +1135,14 @@
             : "The server changed since this draft. Compare below; saving will be rejected until you reload or reconcile."
           : "UTF-8 text, maximum 512 KiB. Other sessions sharing this folder can also change files.";
         status.textContent = `Opened ${path}`;
-        area.focus();
+        // A slow read must not pull focus away from newer work or another view.
+        if (
+          viewActive &&
+          panel.open &&
+          panel.contains(focusOwner) &&
+          document.activeElement === focusOwner
+        )
+          area.focus();
       } catch (error) {
         if (active() && request === fileToken)
           status.textContent = error.message;

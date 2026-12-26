@@ -113,3 +113,26 @@ these new changes pass. The actual Render image gate remains required. This work
 does not perform a live Render deployment, an authorized real-provider coding run,
 a hostile-local-process sandbox test, or complete the broader OpenCode/WebDAV/iOS
 roadmap.
+
+## Follow-up: late file reads and keyboard focus
+
+A held workspace-file response reproduced a separate focus race: click a file,
+then type in the message composer while the read is pending. When the read
+completed, unconditional `focus()` moved the caret into the editor. The source-UI
+Chromium regression failed before the fix, observing the editor rather than
+`codeComposer` as the active element.
+
+File reads still populate the same connected session panel, but only focus the
+editor if the original initiating control still owns focus, the workspace remains
+open, and the coding view is active. Moving to the composer or directory field,
+collapsing the workspace, or deactivating the code view no longer allows a delayed
+read to take focus. An uninterrupted file-open action still focuses the editor.
+No file write or model execution is introduced. The response ownership/version
+checks and editor draft handling are unchanged.
+
+Local follow-up verification: all five focus scenarios passed in Chromium,
+alongside the existing blocked/quota/healthy composer regressions; 39 Node tests
+passed; the five corresponding server-backed E2E cases passed Ruff/format/type
+checks but require exact-head supported-runtime CI before a full-server claim.
+The prior increment's CI retry remained blocked by macOS runner allocation,
+not a failed assertion; GitHub reported hosted macOS arm64 capacity constraints.
