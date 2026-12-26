@@ -639,3 +639,23 @@ managed download failed through the sandbox network. Full image/server tests
 therefore require CI. Render connector lookup returned unsupported; no live
 Render deployment or authorized-provider coding run was performed. These are
 remaining gates, not completed tests or a claim that the entire roadmap shipped.
+
+
+## Deeper debugging — view-bound uploads and measured state access
+
+Reproduced a multi-file upload continuing after navigation: a delayed response
+started a second POST and could overwrite the new view's draft snapshot through
+a detached input. Batches now abort with their view and check ownership after
+awaits; cancellation is not advertised as rolling back an already received file.
+Confirmed conversation deletion now releases large composer snapshots and makes a
+best-effort removal of browser persistence, with an empty in-page tombstone when
+storage is unavailable. Separate file-editor drafts/project files are untouched.
+
+Stream/control logic now inspects cached immutable pending-command metadata rather
+than repeatedly parsing full draft/command snapshots. Full reads still return
+isolated copies and retry identities are unchanged. Unit tests count parses;
+server-backed E2E covers the lifecycle cases. The serial Node state-access
+microbenchmark and its limits are recorded in
+[deep-debug-session-state.md](deep-debug-session-state.md); its result is not an
+end-to-end speed or provider-throughput claim. CI remains the supported-runtime
+gate for this new increment, separate from the green baseline `cadfb64`.

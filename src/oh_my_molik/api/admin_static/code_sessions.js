@@ -3,6 +3,11 @@
   const UI = window.SessionUI;
   const modelComboboxes = new Set();
   let workflowPicker = null;
+  let uploadController = null;
+  function cancelUploads() {
+    uploadController?.abort();
+    uploadController = null;
+  }
   let providerNames = new Map();
   let modelControl,
     reasoningControl,
@@ -501,7 +506,8 @@
         if (result.status === "rejected") throw result.reason;
       synchronized = true;
       syncNotice = "";
-      for (const id of records.keys()) if (saved(id).pending) void deliver(id);
+      for (const id of records.keys())
+        if (draftState.summary(id).hasPending) void deliver(id);
     } catch (error) {
       if (token === syncToken) restart(error.message);
     }
@@ -565,6 +571,7 @@
   function removeDeletedSession(id, message) {
     deleted.add(id);
     records.delete(id);
+    draftState.forget(id);
     visibleIds = visibleIds.filter((visibleId) => visibleId !== id);
     const replaced = replaceDeletedRoute(id);
     if (selected === id || replaced) {
@@ -614,6 +621,7 @@
   }
 
   function accepted(id, operationId) {
+    if (draftState.summary(id).operationId !== operationId) return;
     const state = saved(id);
     if (state.pending?.operation_id !== operationId) return;
     const oldText = state.pending.text;
@@ -627,8 +635,9 @@
       root.querySelector("#codeComposer").value = "";
   }
   async function deliver(id) {
+    if (sends.has(id) || !synchronized) return;
     const command = saved(id).pending;
-    if (!command || sends.has(id) || !synchronized) return;
+    if (!command) return;
     sends.add(id);
     render();
     try {
@@ -1338,6 +1347,7 @@
     dismissDialog();
     workflowPicker?.destroy();
     workflowPicker = null;
+    cancelUploads();
     root.replaceChildren();
     modelComboboxes.clear();
     modelControl =
@@ -1545,15 +1555,32 @@
       uploadStatus.setAttribute("role", "status");
       const uploadButton = button("＋ Add files", () => fileInput.click());
       uploadButton.title =
-        "Copy files to this server workspace (8 MiB each). Files persist independently of the conversation.";
+        "Copy files to this server workspace (8 MiB each). Leaving this view interrupts remaining uploads; files already received may persist.";
       fileInput.addEventListener("change", async () => {
         const files = Array.from(fileInput.files || []);
-        uploadButton.disabled = true;
+        if (
+          uploadController ||
+          !files.length ||
+          !viewActive ||
+          selected !== id ||
+          !composer.isConnected
+        )
+          return;
+        const request = new AbortController();
+        uploadController = request;
+        const activeUpload = () =>
+          uploadController === request &&
+          viewActive &&
+          selected === id &&
+          composer.isConnected &&
+          !request.signal.aborted;
+        uploadButton.disabled = fileInput.disabled = true;
         try {
           for (const file of files) {
+            if (!activeUpload()) return;
             if (file.size > 8 * 1024 * 1024)
               throw new Error(`${file.name}: maximum file size is 8 MiB.`);
-            uploadStatus.textContent = `Uploading ${file.name}…`;
+            uploadStatus.textContent = `Uploading ${file.name}… Stay in this view. Interrupted files may already exist on the server.`;
             const response = await fetch(
               `${base}/sessions/${encodeURIComponent(id)}/files?name=${encodeURIComponent(file.name)}`,
               {
@@ -1561,21 +1588,38 @@
                 credentials: "same-origin",
                 headers: { "Content-Type": "application/octet-stream" },
                 body: file,
+                signal: request.signal,
               },
             );
+            if (!activeUpload()) {
+              void response.body?.cancel().catch(() => {});
+              return;
+            }
             const result = await response.json();
+            if (!activeUpload()) return;
             if (!response.ok) throw new Error(result.detail || "Upload failed");
             const input = composer.querySelector("textarea");
-            const previous = saved(id).draft || "";
+            const previous = input.value;
             input.value = `${previous}${previous ? "\n" : ""}File: ${result.path}`;
             input.dispatchEvent(new Event("input", { bubbles: true }));
             uploadStatus.textContent = `Added ${file.name} to workspace.`;
           }
         } catch (error) {
-          uploadStatus.textContent = error.message;
+          if (activeUpload()) uploadStatus.textContent = error.message;
         } finally {
-          uploadButton.disabled = false;
-          fileInput.value = "";
+          if (
+            request.signal.aborted &&
+            composer.isConnected &&
+            (!uploadController || uploadController === request)
+          ) {
+            uploadStatus.textContent =
+              "Upload interrupted. Files already received may remain on the server; inspect the workspace before retrying.";
+          }
+          if (uploadController === request) uploadController = null;
+          if (!uploadController || !composer.isConnected) {
+            uploadButton.disabled = fileInput.disabled = false;
+            fileInput.value = "";
+          }
         }
       });
       composer
@@ -1592,9 +1636,16 @@
         canInsert: () => {
           const current = records.get(id);
           return (
-            viewActive && selected === id && composer.isConnected && available &&
-            ready(current) && !busy(current) && !pending(current) &&
-            !sends.has(id) && !saved(id).pending && !settingsPending
+            viewActive &&
+            selected === id &&
+            composer.isConnected &&
+            available &&
+            ready(current) &&
+            !busy(current) &&
+            !pending(current) &&
+            !sends.has(id) &&
+            !draftState.summary(id).hasPending &&
+            !settingsPending
           );
         },
       });
@@ -1786,7 +1837,8 @@
     send.hidden = isBusy;
     stop.hidden = !isBusy;
     stop.disabled = !connected || record?.run?.stop_requested;
-    send.textContent = saved(selected).pending ? "Retry Send" : "Send";
+    const draftSummary = draftState.summary(selected);
+    send.textContent = draftSummary.hasPending ? "Retry Send" : "Send";
     send.classList.toggle("startup-busy", selectionLoading(record));
     send.setAttribute("aria-busy", String(selectionLoading(record)));
     send.disabled =
@@ -1797,7 +1849,7 @@
       sends.has(selected) ||
       settingsPending ||
       !!selectionError(record) ||
-      (!input.value.trim() && !saved(selected).pending);
+      (!input.value.trim() && !draftSummary.hasPending);
     input.disabled = !record?.loaded || record?.session?.status !== "ready";
     workflowPicker?.update();
     root.querySelector(".session-title").disabled =
@@ -2213,6 +2265,7 @@
   function deactivate() {
     viewActive = false;
     workflowPicker?.cancel();
+    cancelUploads();
     clearActivity();
     dismissDialog();
   }

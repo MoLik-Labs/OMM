@@ -2650,3 +2650,104 @@ def test_workflow_guidance_reload_failure_keeps_draft_but_clears_recipe(
     expect(page.locator("#codeWorkflowRecipe")).to_be_disabled()
     expect(composer).to_have_value("My unsent task")
     assert code_control.harness.connections == []
+
+
+def test_upload_navigation_stops_remaining_batch_and_ignores_old_response(
+    page: Page, admin_base_url: str, tmp_path: Path, code_control: CodeControl
+):
+    url = create_session(page, admin_base_url, tmp_path)
+    session_id = url.rsplit("/", 1)[1]
+    page.evaluate("""() => {
+      const original = window.fetch;
+      window.uploadRequests = [];
+      window.fetch = async (url, options) => {
+        if (!String(url).includes('/files?')) return original(url, options);
+        window.uploadRequests.push(String(url));
+        const response = await original(url, options);
+        if (window.uploadRequests.length === 1) {
+          window.oldUploadSignal = options.signal;
+          window.oldUploadCaptured = true;
+          await new Promise(resolve => { window.releaseOldUpload = resolve; });
+        }
+        return response;
+      };
+    }""")
+    composer = page.locator("#codeComposer")
+    composer.fill("Original upload draft")
+    page.locator('input[type="file"]').set_input_files(
+        [
+            {"name": "first.txt", "mimeType": "text/plain", "buffer": b"first"},
+            {"name": "second.txt", "mimeType": "text/plain", "buffer": b"second"},
+        ]
+    )
+    page.wait_for_function("window.oldUploadCaptured === true")
+    page.get_by_role("button", name="← Code sessions", exact=True).click()
+    page.locator(f'#codeLibrary [data-id="{session_id}"]').click()
+    composer.fill("New view draft")
+    page.evaluate("""async () => {
+      window.releaseOldUpload();
+      await new Promise(resolve => setTimeout(resolve, 0));
+    }""")
+    assert page.evaluate("window.oldUploadSignal.aborted") is True
+    assert page.evaluate("window.uploadRequests.length") == 1
+    expect(composer).to_have_value("New view draft")
+    assert (
+        page.evaluate(
+            "id => JSON.parse(sessionStorage.getItem('fcc.code.' + id)).draft",
+            session_id,
+        )
+        == "New view draft"
+    )
+    assert len(list(tmp_path.glob("omm-upload-*/first.txt"))) == 1
+    assert list(tmp_path.glob("omm-upload-*/second.txt")) == []
+    assert code_control.harness.connections == []
+
+
+def test_confirmed_session_deletion_clears_browser_draft_state(
+    page: Page, admin_base_url: str, tmp_path: Path, code_control: CodeControl
+):
+    url = create_session(page, admin_base_url, tmp_path)
+    session_id = url.rsplit("/", 1)[1]
+    page.locator("#codeComposer").fill("Discard this draft with the deleted session")
+    assert page.evaluate(
+        "id => sessionStorage.getItem('fcc.code.' + id) !== null", session_id
+    )
+    delete_from_other_client(code_control, session_id)
+    expect(page).to_have_url(f"{admin_base_url}/admin/code")
+    assert (
+        page.evaluate("id => sessionStorage.getItem('fcc.code.' + id)", session_id)
+        is None
+    )
+
+
+def test_stream_updates_do_not_reparse_a_large_next_turn_draft(
+    page: Page, admin_base_url: str, tmp_path: Path, code_control: CodeControl
+):
+    create_session(page, admin_base_url, tmp_path)
+    send(page, "Start a small turn")
+    connection = code_control.connection()
+    draft = "next-turn-draft " * 20_000
+    page.locator("#codeComposer").fill(draft)
+    page.evaluate("""() => {
+      const original = JSON.parse;
+      window.largeDraftParses = 0;
+      window.restoreDraftParse = () => { JSON.parse = original; };
+      JSON.parse = (text, ...args) => {
+        if (typeof text === 'string' && text.length >= 200000) window.largeDraftParses++;
+        return original(text, ...args);
+      };
+    }""")
+
+    async def stream():
+        for index in range(25):
+            await connection.text("turn-1", "reply", f"Stream update {index}")
+
+    try:
+        code_control.run(stream())
+        expect(page.get_by_text("Stream update 24", exact=True)).to_be_visible()
+        assert page.evaluate("window.largeDraftParses") == 0
+        expect(page.locator("#codeComposer")).to_have_value(draft)
+    finally:
+        page.evaluate("window.restoreDraftParse()")
+    code_control.run(connection.finish("turn-1"))
+    expect(page.get_by_role("button", name="Send", exact=True)).to_be_enabled()
