@@ -565,3 +565,33 @@ concurrency test đa process hoặc full Python 3.14 local.
   server đổi newline/BOM/permission và write thất bại sau khi đã commit.
 - Filesystem optimistic concurrency vẫn cần stress đa process; UI token chỉ
   ngăn stale response trong cùng panel, không thay khóa/atomic-write server.
+
+## Coding-session resilience — optional browser persistence
+
+The composer no longer uses sessionStorage as its only delivery queue. Each page
+holds serialized snapshots in memory and persists them best-effort under the
+existing `fcc.code.<session-id>` keys. A blocked getter or quota failure no longer
+turns Send into a silent no-op, discards a draft on in-page navigation, or restores
+a superseded pending command from storage during that page's lifetime. Reads
+return isolated copies; accepted operation IDs clear the memory queue as before.
+After a failed write, stale persisted state is removed when storage permits.
+
+A visible status warns that reload/closing can lose unsent text or pending retry
+state. This does not promise recovery across reload when storage is unavailable.
+The file editor remains a separate draft mechanism with its own warning; this
+change does not make workspace writes, providers or the network more available.
+No permissions, model routing, automatic replay policy or server API changed.
+
+Verification: six Node state tests cover blocked/quota/healthy storage, restored
+compatibility keys, isolation, corrupt root values and access recovery. Chromium
+source-UI tests with a mocked coding API passed under blocked, quota and healthy
+storage: navigation preserves draft; failed Send retains the operation ID; manual
+retry uses that same ID; acceptance clears draft/pending state; refresh does not
+replay accepted work. Two supported-runtime full-server E2E cases are added for
+blocked/quota storage and await CI. Local source-UI tests are not real harness
+execution.
+
+CI investigation: run 51898067621's job summary reports one cancelled macOS
+Playwright shard (2/3), with the other reported test/quality shards successful;
+the aggregate check consequently failed. Raw log download was unavailable from
+the sandbox network, so no application root cause is claimed for that cancellation.

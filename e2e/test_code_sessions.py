@@ -2529,3 +2529,43 @@ def test_pending_file_open_cannot_replace_newer_editor_state(
     expect(editor).to_have_value("my edits")
     expect(workspace.locator(".code-workspace-editor > code")).to_have_text("hello.py")
     assert target.read_text(encoding="utf-8") == "my edits"
+
+
+@pytest.mark.parametrize("failure", ("blocked", "quota"))
+def test_code_send_and_navigation_survive_unavailable_browser_storage(
+    page: Page,
+    admin_base_url: str,
+    tmp_path: Path,
+    code_control: CodeControl,
+    failure: str,
+):
+    if failure == "blocked":
+        page.add_init_script("""Object.defineProperty(window, 'sessionStorage', {
+          get() { throw new DOMException('Blocked for test', 'SecurityError'); }
+        });""")
+    else:
+        page.add_init_script("""const set = Storage.prototype.setItem;
+          Storage.prototype.setItem = function(key, value) {
+            if (key.startsWith('fcc.code.')) {
+              throw new DOMException('Quota for test', 'QuotaExceededError');
+            }
+            return set.call(this, key, value);
+          };""")
+    url = create_session(page, admin_base_url, tmp_path)
+    composer = page.get_by_role("textbox", name="Message", exact=True)
+    composer.fill("Keep my current-page draft")
+    expect(page.locator("#codeDraftWarning")).to_be_visible()
+    page.get_by_role("button", name="← Code sessions", exact=True).click()
+    # Select the existing conversation through its library card, not a page reload.
+    page.locator(".session-card").first.click()
+    expect(page).to_have_url(url)
+    expect(composer).to_have_value("Keep my current-page draft")
+    send(page, "Send without browser persistence")
+    connection = code_control.connection()
+    assert len(connection.inputs) == 1
+    assert connection.inputs[0][1] == "Send without browser persistence"
+    expect(composer).to_have_value("")
+    code_control.run(connection.finish("turn-1"))
+    expect(page.get_by_role("button", name="Send", exact=True)).to_be_visible()
+    page.evaluate("window.CodeSessions.refresh()")
+    assert len(connection.inputs) == 1

@@ -280,6 +280,9 @@ def test_admin_page_uses_installed_version(
     assert 'src="/admin/assets/9.8.7/model_combobox.js"' in response.text
     assert 'src="/admin/assets/9.8.7/form_controls.js"' in response.text
     assert 'src="/admin/assets/9.8.7/code_sessions.js"' in response.text
+    assert response.text.index("/code_session_state.js") < response.text.index(
+        "/code_sessions.js"
+    )
     assert 'src="/admin/assets/9.8.7/admin.js"' in response.text
     assert 'href="/admin/assets/admin.css"' not in response.text
     assert 'href="/admin/assets/code_sessions.css"' not in response.text
@@ -295,6 +298,7 @@ def test_admin_page_uses_installed_version(
         ("form_controls.js", "text/javascript"),
         ("code_sessions.css", "text/css"),
         ("code_sessions.js", "text/javascript"),
+        ("code_session_state.js", "text/javascript"),
         ("session_ui.js", "text/javascript"),
         ("model_combobox.js", "text/javascript"),
         ("providers/openrouter.svg", "image/svg+xml"),

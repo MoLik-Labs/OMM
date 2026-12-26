@@ -71,19 +71,17 @@
     node.addEventListener("click", action);
     return node;
   }
+  const draftState = window.OmmCodeSessionState.create();
   function saved(id) {
-    try {
-      return JSON.parse(sessionStorage.getItem(`fcc.code.${id}`)) || {};
-    } catch {
-      return {};
-    }
+    return draftState.read(id);
   }
   function save(id, value) {
-    try {
-      sessionStorage.setItem(`fcc.code.${id}`, JSON.stringify(value));
-    } catch {
-      /* This tab still works when browser storage is unavailable. */
-    }
+    draftState.write(id, value);
+    renderDraftWarning();
+  }
+  function renderDraftWarning() {
+    const warning = root?.querySelector("#codeDraftWarning");
+    if (warning) warning.hidden = !draftState.volatile;
   }
   function get(id) {
     if (!records.has(id))
@@ -1515,6 +1513,14 @@
         element("div", undefined, "code-items"),
         activity,
       );
+      const draftWarning = element(
+        "p",
+        "Browser draft storage is unavailable or full. Messages still send, but drafts and pending retries may be lost on reload. Copy unsent text before closing this page.",
+        "code-notice",
+      );
+      draftWarning.id = "codeDraftWarning";
+      draftWarning.setAttribute("role", "status");
+      draftWarning.hidden = !draftState.volatile;
       const composer = UI.composer(
         "code",
         saved(id).draft || "",
@@ -1578,6 +1584,7 @@
       contextUsage.hidden = true;
       composer.querySelector(".session-composer-actions").prepend(contextUsage);
       const frame = UI.shell(header, message, transcript, composer);
+      composer.prepend(draftWarning);
       frame.classList.add("code-workbench");
       root.append(frame);
       const workspace = workspacePanel(id);
@@ -1749,6 +1756,7 @@
       isBusy = busy(record),
       input = root.querySelector("#codeComposer");
     renderContextUsage(record);
+    renderDraftWarning();
     if (
       providerDraft &&
       (providerDraft.id !== selected ||
