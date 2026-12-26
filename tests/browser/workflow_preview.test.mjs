@@ -129,3 +129,31 @@ test("checklist export explicitly discloses guidance and non-enforced budgets", 
   assert.ok(text.includes("No execution or permissions enabled."));
   assert.ok(text.includes("These budgets are not enforced."));
 });
+
+test("append guidance preserves draft verbatim and enforces the message bound", async () => {
+  const { appendChecklist } = await import(
+    `data:text/javascript;base64,${Buffer.from(source).toString("base64")}`
+  );
+  const draft = "  Task text\nwith formatting  ";
+  const result = appendChecklist(draft, recipe, profile);
+  assert.ok(result.startsWith(draft + "\n\n"));
+  assert.ok(
+    result.includes(
+      "Recipe guidance only. No execution or permissions enabled.",
+    ),
+  );
+  assert.ok(result.includes("These budgets are not enforced."));
+  assert.equal(
+    appendChecklist("", recipe, profile),
+    checklistText(recipe, profile),
+  );
+  assert.throws(
+    () => appendChecklist("x".repeat(1000000), recipe, profile),
+    /too long/,
+  );
+  const size = checklistText(recipe, profile).length + 2;
+  assert.equal(
+    appendChecklist("x".repeat(1000000 - size), recipe, profile).length,
+    1000000,
+  );
+});

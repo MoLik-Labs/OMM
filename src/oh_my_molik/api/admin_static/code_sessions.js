@@ -2,6 +2,7 @@
   "use strict";
   const UI = window.SessionUI;
   const modelComboboxes = new Set();
+  let workflowPicker = null;
   let providerNames = new Map();
   let modelControl,
     reasoningControl,
@@ -1335,6 +1336,8 @@
       previousWorkspace?.dataset.sessionId === selected && previousWorkspace.open;
     clearActivity();
     dismissDialog();
+    workflowPicker?.destroy();
+    workflowPicker = null;
     root.replaceChildren();
     modelComboboxes.clear();
     modelControl =
@@ -1584,7 +1587,18 @@
       contextUsage.hidden = true;
       composer.querySelector(".session-composer-actions").prepend(contextUsage);
       const frame = UI.shell(header, message, transcript, composer);
-      composer.prepend(draftWarning);
+      workflowPicker = window.OmmCodeWorkflowPicker.create({
+        input: composer.querySelector("textarea"),
+        canInsert: () => {
+          const current = records.get(id);
+          return (
+            viewActive && selected === id && composer.isConnected && available &&
+            ready(current) && !busy(current) && !pending(current) &&
+            !sends.has(id) && !saved(id).pending && !settingsPending
+          );
+        },
+      });
+      composer.prepend(draftWarning, workflowPicker.panel);
       frame.classList.add("code-workbench");
       root.append(frame);
       const workspace = workspacePanel(id);
@@ -1785,6 +1799,7 @@
       !!selectionError(record) ||
       (!input.value.trim() && !saved(selected).pending);
     input.disabled = !record?.loaded || record?.session?.status !== "ready";
+    workflowPicker?.update();
     root.querySelector(".session-title").disabled =
       !ready(record) || settingsPending;
     const deletion = root.querySelector("#codeDelete");
@@ -2197,6 +2212,7 @@
   }
   function deactivate() {
     viewActive = false;
+    workflowPicker?.cancel();
     clearActivity();
     dismissDialog();
   }

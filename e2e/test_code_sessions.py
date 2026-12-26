@@ -2569,3 +2569,84 @@ def test_code_send_and_navigation_survive_unavailable_browser_storage(
     expect(page.get_by_role("button", name="Send", exact=True)).to_be_visible()
     page.evaluate("window.CodeSessions.refresh()")
     assert len(connection.inputs) == 1
+
+
+def test_workflow_guidance_appends_only_after_preview_and_explicit_action(
+    page: Page, admin_base_url: str, tmp_path: Path, code_control: CodeControl
+):
+    requests: list[str] = []
+    catalog_requests: list[str] = []
+    page.on(
+        "request",
+        lambda request: (
+            catalog_requests.append(request.method)
+            if request.url.endswith("/admin/api/workflows")
+            else None
+        ),
+    )
+    page.on(
+        "request",
+        lambda request: (
+            requests.append(f"{request.method} {request.url}")
+            if request.method != "GET"
+            else None
+        ),
+    )
+    create_session(page, admin_base_url, tmp_path)
+    composer = page.get_by_role("textbox", name="Message", exact=True)
+    composer.fill("Debug this failing project")
+    mode = page.locator("#codeMode").input_value()
+    requests.clear()
+    panel = page.locator("#codeWorkflowPicker")
+    panel.locator("summary").click()
+    assert catalog_requests == []
+    expect(page.locator("#codeWorkflowAppend")).to_be_disabled()
+    page.locator("#codeWorkflowLoad").click()
+    page.locator("#codeWorkflowRecipe").select_option("debug")
+    expect(page.locator("#codeWorkflowPreview")).to_contain_text("OMM / Debug")
+    expect(page.locator("#codeWorkflowPreview")).to_contain_text(
+        "These budgets are not enforced."
+    )
+    expect(composer).to_have_value("Debug this failing project")
+    page.locator("#codeWorkflowAppend").click()
+    draft = composer.input_value()
+    assert draft.startswith("Debug this failing project\n\nOMM / Debug")
+    assert "No execution or permissions enabled." in draft
+    assert "These budgets are not enforced." in draft
+    expect(page.locator("#codeMode")).to_have_value(mode)
+    assert requests == []
+    assert catalog_requests == ["GET"]
+    assert code_control.harness.connections == []
+    page.get_by_role("button", name="Send", exact=True).click()
+    connection = code_control.connection()
+    assert len(connection.inputs) == 1
+    assert connection.inputs[0][1] == draft
+    expect(page.locator("#codeWorkflowAppend")).to_be_disabled()
+    code_control.run(connection.finish("turn-1"))
+    expect(page.locator("#codeWorkflowAppend")).to_be_enabled()
+    page.set_viewport_size({"width": 390, "height": 844})
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+def test_workflow_guidance_reload_failure_keeps_draft_but_clears_recipe(
+    page: Page, admin_base_url: str, tmp_path: Path, code_control: CodeControl
+):
+    create_session(page, admin_base_url, tmp_path)
+    composer = page.get_by_role("textbox", name="Message", exact=True)
+    composer.fill("My unsent task")
+    page.locator("#codeWorkflowPicker summary").click()
+    page.locator("#codeWorkflowLoad").click()
+    page.locator("#codeWorkflowRecipe").select_option("build")
+    expect(page.locator("#codeWorkflowAppend")).to_be_enabled()
+    page.route(
+        "**/admin/api/workflows",
+        lambda route: route.fulfill(status=500, body="private upstream details"),
+    )
+    page.locator("#codeWorkflowLoad").click()
+    expect(page.locator("#codeWorkflowStatus")).to_contain_text("Registry unavailable")
+    expect(page.locator("#codeWorkflowStatus")).not_to_contain_text("private")
+    expect(page.locator("#codeWorkflowAppend")).to_be_disabled()
+    expect(page.locator("#codeWorkflowPreview")).to_be_hidden()
+    expect(page.locator("#codeWorkflowRecipe")).to_be_disabled()
+    expect(composer).to_have_value("My unsent task")
+    assert code_control.harness.connections == []

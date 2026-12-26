@@ -93,3 +93,14 @@ def test_workspace_navigation_is_consistent_and_current_route_is_unique() -> Non
         page = parse(name)
         assert [href for href, _ in page.nav] == expected
         assert [href for href, state in page.nav if state == "page"] == [path]
+
+
+def test_code_page_loads_draft_and_workflow_helpers_before_session_controller() -> None:
+    page = parse("index.html")
+    prefix = "/admin/assets/__FCC_VERSION__/"
+    controller = page.assets.index(prefix + "code_sessions.js")
+    for name in ("code_session_state.js", "code_workflow_picker.js"):
+        assert page.assets.index(prefix + name) < controller
+    for asset in page.assets:
+        assert asset.startswith(prefix)
+        assert (ASSETS / asset.removeprefix(prefix)).is_file()

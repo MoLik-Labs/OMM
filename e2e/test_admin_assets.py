@@ -223,6 +223,7 @@ def test_admin_loads_current_release_assets_before_rendering_dynamic_content(
     assert f"{versioned_root}/form_controls.js" in requested_paths
     assert f"{versioned_root}/code_sessions.js" in requested_paths
     assert f"{versioned_root}/code_session_state.js" in requested_paths
+    assert f"{versioned_root}/code_workflow_picker.js" in requested_paths
     assert f"{versioned_root}/admin.js" in requested_paths
     assert "/admin/assets/admin.css" not in requested_paths
     assert "/admin/assets/code_sessions.css" not in requested_paths

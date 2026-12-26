@@ -68,6 +68,7 @@ _ADMIN_ASSET_FILENAMES = frozenset(
         "code_sessions.css",
         "code_sessions.js",
         "code_session_state.js",
+        "code_workflow_picker.js",
         "session_layout.css",
         "session_ui.js",
         "model_combobox.js",

@@ -595,3 +595,18 @@ CI investigation: run 51898067621's job summary reports one cancelled macOS
 Playwright shard (2/3), with the other reported test/quality shards successful;
 the aggregate check consequently failed. Raw log download was unavailable from
 the sandbox network, so no application root cause is claimed for that cancellation.
+
+## Workflow guidance enters the real coding draft
+
+The read-only recipe browser is now complemented by an optional coding-composer
+picker: explicit catalog load, exact checklist preview, explicit append and
+normal Send. It preserves the task, permission mode and chosen model. Active
+run/approval/send/settings and stale-session guards prevent insertion at unsafe
+transitions. This does not implement a new native adapter, scheduler, resource
+limit or execution mode. OpenCode browser-session support remains unimplemented;
+its supported launcher and catalog discovery must not be advertised as parity.
+
+Targeted verification for this increment: 34 Node tests, 82 lightweight Python
+tests, source-UI Chromium with mocked coding API under healthy/blocked/quota
+storage, held-load navigation, busy and reload failure, literal HTML text, and
+scoped picker axe scans on desktop/mobile. Full-server CI remains unconfirmed.

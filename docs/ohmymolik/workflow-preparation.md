@@ -139,3 +139,36 @@ Shared workspace markup now has seven lightweight regression cases checking
 navigation consistency/current route, duplicate IDs, accessible references and
 versioned source assets. This protects the three-page shell from silent drift
 without requiring the full Python server for every local validation run.
+
+## Coding composer: preview and append guidance
+
+Existing coding sessions now offer a collapsed **Workflow guidance** disclosure.
+This is separate from the session's permission **Mode** selector. Expanding it
+does not fetch anything. **Load recipes** explicitly reads the same bounded
+registry used by the standalone browser; the client module is imported only on
+that action. Choose a recipe and an advisory profile to inspect the exact plain
+text before **Append checklist to draft**. Existing task text is kept verbatim
+and separated from the appended checklist by a blank line.
+
+Appending dispatches only the existing local draft-input event. It does not call
+the preparation POST endpoint, upload the task, change permissions/model settings
+or start a run. You still review/edit the draft and choose **Send**. Guidance is
+not an execution policy: a Plan recipe does not enforce read-only access, and a
+resource profile is not a verified model limit or token enforcement mechanism.
+
+Insertion is disabled during active runs, pending approval, send admission/retry,
+settings changes or unavailable/unsynchronized session state. Registry reload
+clears the old recipe selection; failure leaves the draft intact and exposes no
+upstream body. Session navigation/shell replacement aborts pending reads and
+prevents late results from modifying another session. Appends exceeding the
+one-million-character message bound fail without replacing the draft. No recipe
+choice is remembered across session navigation; appended draft text follows the
+existing best-effort draft persistence, including its in-memory fallback.
+
+The preview uses textContent and has a keyboard-focusable, labelled scrolling
+region. Expanded composer height is bounded for fixed-height mobile workbenches.
+Local Chromium checks with a mocked coding API and the real registry cover
+preview/append, unchanged mode/no automatic send, busy-state lock, failed reload,
+navigation during a held registry load and literal markup handling. Scoped axe
+checks for the new picker passed at desktop/mobile widths (not a certification
+of the entire existing Admin). The new server-backed E2E cases still await CI.

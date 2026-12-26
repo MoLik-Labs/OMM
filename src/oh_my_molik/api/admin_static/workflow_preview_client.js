@@ -125,3 +125,11 @@ export function checklistText(workflow, profile) {
     "Advisory only: verify actual model limits and host resources. These budgets are not enforced.",
   ].join("\n");
 }
+
+// Pure draft composition; sending remains the coding composer's explicit action.
+export function appendChecklist(draft, workflow, profile) {
+  const text = `${draft}${draft ? "\n\n" : ""}${checklistText(workflow, profile)}`;
+  if (text.length > 1000000)
+    throw new Error("Message is too long to append guidance.");
+  return text;
+}
