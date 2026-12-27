@@ -3,7 +3,12 @@ import { constants } from "node:fs";
 import { dirname } from "node:path";
 import { randomUUID } from "node:crypto";
 import { workflowIds } from "./catalog.js";
-import type { Draft, DraftInput, DraftSummary } from "./contracts.js";
+import type {
+  Draft,
+  DraftBackup,
+  DraftInput,
+  DraftSummary,
+} from "./contracts.js";
 
 export const limits = Object.freeze({
   max_drafts: 32,
@@ -115,6 +120,72 @@ export class DraftStore {
       }
     }
     return store;
+  }
+  backup(): DraftBackup {
+    return {
+      format: "omm.draft-backup",
+      schema_version: 1,
+      exported_at: new Date().toISOString(),
+      drafts: [...this.#drafts.values()].map(({ title, task, workflow }) => ({
+        title,
+        task,
+        workflow,
+      })),
+    };
+  }
+  restore(value: unknown): Promise<DraftSummary[]> {
+    return this.#serialize(async () => {
+      if (this.#drafts.size !== 0)
+        throw new DomainError(
+          409,
+          "Restore requires an empty server draft list. Export existing drafts first; nothing was replaced.",
+        );
+      if (!value || typeof value !== "object" || Array.isArray(value))
+        throw new DomainError(400, "Invalid draft backup.");
+      const backup = value as Record<string, unknown>;
+      if (
+        Object.keys(backup).some(
+          (key) =>
+            !["format", "schema_version", "exported_at", "drafts"].includes(
+              key,
+            ),
+        ) ||
+        backup.format !== "omm.draft-backup" ||
+        backup.schema_version !== 1 ||
+        typeof backup.exported_at !== "string" ||
+        backup.exported_at.length > 40 ||
+        !Number.isFinite(Date.parse(backup.exported_at)) ||
+        !Array.isArray(backup.drafts) ||
+        backup.drafts.length < 1 ||
+        backup.drafts.length > limits.max_drafts
+      )
+        throw new DomainError(
+          400,
+          "Unsupported or invalid draft backup. Use a version 1 OMM draft backup with 1–32 drafts.",
+        );
+      const next = new Map<string, Draft>();
+      const updated_at = new Date().toISOString();
+      for (const item of backup.drafts as unknown[]) {
+        const input = validateInput(item);
+        if (
+          Object.keys(item as Record<string, unknown>).some(
+            (key) => !["title", "task", "workflow"].includes(key),
+          )
+        )
+          throw new DomainError(
+            400,
+            "Unknown backup draft fields. No data was imported.",
+          );
+        let id: string;
+        do {
+          id = randomUUID();
+        } while (next.has(id));
+        next.set(id, { ...input, id, revision: 1, updated_at });
+      }
+      // Validate every entry before any write, then commit one atomic replacement.
+      await this.#write(next);
+      return this.list();
+    });
   }
   list(): DraftSummary[] {
     return [...this.#drafts.values()]

@@ -69,7 +69,8 @@ above; do not turn public mode into an unguarded writable service.
 - A list contains metadata only; detail requests return task text. They are all
   protected, not public catalogs of user activity.
 - Up to **32 drafts**, **80 title characters**, **16,000 task characters**,
-  **96 KiB per request body**, and a **4 MiB store-file limit**. Character limits
+  **96 KiB per ordinary draft request body**, **4 MiB per restore body**, and
+  a **4 MiB store-file limit**. Only one restore body is admitted at a time. Character limits
   use JavaScript UTF-16 code units. JSON requests are decoded as strict UTF-8.
 - One process owns one store file. Mutations are serialized; private temporary
   files are synced then renamed before in-memory state advances. Failed writes
@@ -97,6 +98,55 @@ above; do not turn public mode into an unguarded writable service.
   lose unsaved text; save or export deliberately. A navigation warning is best
   effort and cannot protect against browser/process crashes.
 
+## Portable saved-draft backup and recovery
+
+In **Runtime & limits → Backups & recovery**:
+
+1. Save your current editor text first, or export it as text. **Unsaved text is
+   not part of a server backup.**
+2. Choose **Download draft backup**. The authenticated `GET /api/drafts/backup`
+   downloads `omm-drafts-backup.json`. Keep it private: it is unencrypted task
+   text and can contain any sensitive information you typed into a draft.
+3. On an **empty** authenticated TypeScript workspace, select that file. The
+   browser checks strict UTF-8/JSON, known workflow IDs, field bounds and format
+   locally, showing draft titles without uploading yet. Review and explicitly
+   consent before choosing **Restore draft copies**.
+4. `POST /api/drafts/restore` validates again and commits all copies atomically.
+   A nonempty target returns **409**, including if another tab saved between
+   selection and restore. There is no replace-all, merge, auto-delete or retry.
+   Existing drafts must be exported and deliberately removed separately if you
+   really want to empty the target; preferably recover into a fresh private store.
+5. Restored copies receive fresh UUIDs, revision 1 and current server timestamps.
+   Old tabs cannot attach stale revisions to recovered identities. The current
+   editor's text stays intact as a separate unsaved local draft; restored entries
+   are opened only when explicitly selected.
+
+Backup envelope: `format: "omm.draft-backup"`, `schema_version: 1`, ISO
+`exported_at`, and `drafts` containing only `title`, `task`, `workflow` per item.
+Unknown fields, unknown workflows, invalid entries or unsupported versions reject
+**the entire restore** before a disk write. There must be 1–32 entries, subject to
+the usual per-draft bounds. The server permits only one restore body at a time,
+up to 4 MiB; admission is released after failures and client disconnects. Normal
+CRUD remains capped at 96 KiB. A failed atomic replacement publishes no imports.
+
+A lost response can leave an accepted restore on the server. **Refresh the list
+before retrying.** A retry cannot duplicate into an already populated target.
+If you then intentionally remove everything, a new restore is a new operation.
+No remote backup destination or automatic periodic transfer is configured.
+
+This portable JSON is **not `drafts.json`**, a legacy coding-session archive,
+workspace upload, provider configuration, or `.env.render.local`. It deliberately
+excludes stored IDs/revisions and authentication/configuration metadata. Do not
+select a credential file. No backup is signed or encrypted by the application.
+
+If a corrupt/future-version store prevents startup, keep the refused file
+untouched as a private offline copy. With the process stopped, choose a fresh
+private `OMM_DATA_DIR`, start the authenticated service, then import a previously
+exported portable backup there. Do not delete a refused store to hide corruption
+or point two processes at the same directory. This feature cannot recover work
+for which no valid backup/export exists, nor make Render's free disk persistent.
+Public design mode exposes no saved data and cannot restore any file.
+
 ## Shared data and design synchronization
 
 `data/workflows.json` is a compatibility snapshot of the established registry,
@@ -120,11 +170,13 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-Seventeen dependency-free Node tests cover auth, origin boundaries, real HTTP
+Twenty-six dependency-free Node tests cover auth, origin boundaries, real HTTP
 CRUD, replay/conflicts, input/body limits, private-file persistence/recovery,
-concurrent writes, startup refusal and corruption. Six Chromium integration
-cases exercise native backend/browser behavior, late reads/saves, conflicts,
+concurrent writes, startup refusal/corruption, portable backup validation, atomic
+restoration and large-body admission. Nine Chromium integration cases exercise native backend/browser behavior, late reads/saves, conflicts,
 export/removal, four responsive widths, navigation, themes and read-only mode.
+Backup scenarios cover consent, local validation before upload, empty-list
+conflicts, Unicode copies, plaintext export, preserved typing and delayed receipts.
 The optional `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` selects an already-installed
 Chromium executable for tests only. CI installs its test browser explicitly.
 There is no production dependency on Playwright or its browser.

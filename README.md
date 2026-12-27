@@ -43,8 +43,8 @@ See the [harness-platform roadmap](docs/ohmymolik/harness-platform-plan.vi.md).
 
 A new [TypeScript control plane](ohmymolik/control-plane/README.md) runs natively
 on Node.js without starting Python. It introduces the Resonance workspace shell,
-authenticated persistent task drafts, revision/conflict handling and the shared
-workflow library. [Web guide](docs/site/src/content/docs/typescript.md) ·
+authenticated persistent task drafts, revision/conflict handling, the shared
+workflow library, and portable saved-draft backup with guarded empty-target restore. [Web guide](docs/site/src/content/docs/typescript.md) ·
 [Tiếng Việt](docs/site/src/content/docs/vi/typescript.md).
 
 **This is a drafts-only migration slice, not the replacement coding edition yet.**

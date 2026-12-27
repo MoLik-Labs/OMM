@@ -52,6 +52,38 @@ hóa, không phải distributed database hay sandbox đa người dùng. Giới 
 draft, 80 ký tự tiêu đề, 16.000 ký tự tác vụ, body request 96 KiB và store file
 4 MiB. Export nội dung cục bộ trước khi tự hòa giải xung đột revision.
 
+## Backup và khôi phục draft đã lưu
+
+Trong bản TypeScript, mở **Runtime & limits → Backups & recovery**.
+
+1. Save phần đang sửa trước hoặc export text trong editor. Backup server chỉ
+   chứa **draft đã lưu**, không chứa nội dung chưa save.
+2. Chọn **Download draft backup**, giữ JSON riêng tư. Đây là tác vụ dạng văn bản
+   thuần, có thể chứa thông tin nhạy cảm bạn từng nhập.
+3. Trong **workspace TypeScript có xác thực và danh sách server rỗng**, chọn JSON
+   portable. Trình duyệt kiểm tra và hiển thị tiêu đề cục bộ, chưa upload. Xem lại,
+   tích đồng ý rõ ràng rồi chọn **Restore draft copies**.
+4. Server kiểm tra lại toàn bộ rồi commit một batch nguyên tử. Không thay thế
+   danh sách có sẵn: nếu tab khác save xen vào, trả 409, không ghi đè. Nên dùng
+   store riêng mới; đừng xóa công việc chỉ để vượt điều kiện. Export trước khi
+   chủ động xóa bất kỳ draft nào.
+5. Bản khôi phục có ID mới/revision 1. Nội dung editor hiện tại được giữ nguyên
+   thành draft cục bộ chưa lưu; chỉ mở bản khôi phục khi bạn tự chọn.
+
+Định dạng portable v1 cho phép 1–32 draft, theo giới hạn field hiện có. Body
+restore tối đa 4 MiB, chỉ nhận một restore mỗi lúc; ghi draft thông thường vẫn
+96 KiB. UTF-8/JSON lỗi, version không hỗ trợ, workflow/field lạ hoặc bất kỳ entry
+không hợp lệ nào làm từ chối toàn bộ import. Nếu response bị ngắt, refresh danh
+sách trước khi thử lại: import đã được nhận không thể lặp vào danh sách có dữ
+liệu. Không tự retry hoặc upload định kỳ.
+
+Đây **không phải** backup project file, provider, credential, agent session cũ
+hay bản coding Render gốc. Không import `drafts.json` hoặc `.env.render.local`.
+OMM không mã hóa/ký backup. Public preview không được restore hoặc lộ draft đã
+lưu. Store hỏng vẫn fail closed; khôi phục backup portable hợp lệ vào data dir
+riêng mới, giữ file bị từ chối nguyên trạng offline. Export trước redeploy: ổ
+đĩa Render free vẫn tạm thời, không thể tái tạo phần việc chưa từng backup.
+
 ## Chưa chuyển đổi
 
 **Coding session, cấu hình provider/credential, chạy agent thật, streaming,

@@ -29,6 +29,11 @@ Python is made.
 - Request size/time/connection/admission limits, plus a bounded writer queue
   even when clients disconnect. Same-origin Basic mutations, explicit Bearer CLI
   authentication, no CORS wildcard, CSP, frame denial and no-store headers.
+- Portable plaintext backups of committed drafts and explicit restore into an
+  empty store, with strict validation, one atomic batch commit, fresh identities
+  and no hidden overwrite. Browser preview/consent precedes upload; stale-list
+  conflicts and delayed receipts preserve current editor text. This covers only
+  the native draft edition, not legacy coding sessions or project files.
 - Explicit public read-only design mode which opens no persisted draft store and
   rejects all mutations. Public preview is not public coding access.
 - Late reads cannot replace newer typing; delayed save receipts cannot clear
@@ -41,7 +46,7 @@ Python is made.
 | --- | --- | --- |
 | Workspace visual shell and appearance | Implemented for the three new screens | Carry the shell into each migrated production screen without losing accessibility or consent |
 | Advisory workflow catalog | Native read-only compatibility snapshot; parity test compares every field | Consolidate ownership during registry migration; do not maintain divergent recipes |
-| Task draft persistence | Native implementation; separate from agent sessions | Backup/restore and migration testing before expanding the storage model |
+| Task draft persistence | Native implementation; separate from agent sessions | Portable v1 backup/empty-target restore implemented; future schema migrations and distributed storage remain gated |
 | Code sessions and harness selection | Not migrated | Native adapter/session lifecycle and durable IDs, not a renamed draft object |
 | Ordered event streaming and reconnect | Not migrated | Epoch/cursor ordering, acceptance reconciliation, replay and cancellation parity |
 | Approval prompts and tool permissions | Not migrated | Single-owner answers, denial defaults, no implicit permission widening |
@@ -73,7 +78,7 @@ saved draft or selected recipe is a successful coding session.
 
 ## Verification for the initial slice
 
-Local checks: strict TypeScript build; 17 native Node tests; six real
+Local checks: strict TypeScript build; 26 native Node tests; nine real
 HTTP/browser integration scenarios against authenticated temporary stores and
 public read-only mode; legacy workflow compatibility test; relevant existing
 Node/Python contracts. Browser checks cover Unicode persistence, local export,

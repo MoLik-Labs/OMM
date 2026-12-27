@@ -10,6 +10,7 @@ import { DomainError, DraftStore, limits, validId } from "./store.js";
 import type { Bootstrap } from "./contracts.js";
 
 export const MAX_BODY_BYTES = 96 * 1024;
+export const MAX_BACKUP_BYTES = 4 * 1024 * 1024;
 export interface ServerOptions {
   token: string | null;
   readOnly: boolean;
@@ -42,7 +43,10 @@ function json(response: ServerResponse, status: number, value: unknown): void {
   });
   response.end(JSON.stringify(value));
 }
-function readJson(request: IncomingMessage): Promise<unknown> {
+function readJson(
+  request: IncomingMessage,
+  maximum = MAX_BODY_BYTES,
+): Promise<unknown> {
   if (
     request.headers["content-type"]?.split(";")[0]?.trim().toLowerCase() !==
     "application/json"
@@ -55,7 +59,7 @@ function readJson(request: IncomingMessage): Promise<unknown> {
     request.on("data", (chunk: Buffer) => {
       if (failed) return;
       size += chunk.length;
-      if (size > MAX_BODY_BYTES) {
+      if (size > maximum) {
         failed = true;
         chunks.length = 0;
         reject(new DomainError(413, "Request body too large."));
@@ -63,6 +67,9 @@ function readJson(request: IncomingMessage): Promise<unknown> {
       }
       chunks.push(chunk);
     });
+    request.once("aborted", () =>
+      reject(new DomainError(400, "Request interrupted.")),
+    );
     request.on("error", () =>
       reject(new DomainError(400, "Request interrupted.")),
     );
@@ -109,7 +116,8 @@ export async function buildServer(options: ServerOptions) {
     });
   }
   let inFlight = 0;
-  const server = createServer((request, response) => {
+  let restoring = false;
+  const onRequest = (request: IncomingMessage, response: ServerResponse) => {
     response.setHeader("Cache-Control", "no-store");
     response.setHeader("Content-Security-Policy", CSP);
     response.setHeader("X-Content-Type-Options", "nosniff");
@@ -178,6 +186,30 @@ export async function buildServer(options: ServerOptions) {
         json(response, 200, { drafts: options.store.list() });
         return;
       }
+      if (method === "GET" && url.pathname === "/api/drafts/backup") {
+        response.setHeader(
+          "Content-Disposition",
+          'attachment; filename="omm-drafts-backup.json"',
+        );
+        json(response, 200, options.store.backup());
+        return;
+      }
+      if (method === "POST" && url.pathname === "/api/drafts/restore") {
+        if (restoring)
+          throw new DomainError(
+            503,
+            "Another restore is in progress. Retry manually.",
+          );
+        restoring = true;
+        try {
+          const data = await readJson(request, MAX_BACKUP_BYTES);
+          const drafts = await options.store.restore(data);
+          json(response, 200, { drafts, imported: drafts.length });
+        } finally {
+          restoring = false;
+        }
+        return;
+      }
       const id = /^\/api\/drafts\/([^/]+)$/.exec(url.pathname)?.[1];
       if (id && validId(id)) {
         if (method === "GET") {
@@ -240,7 +272,8 @@ export async function buildServer(options: ServerOptions) {
             : "Storage or server error. Your editor text has not been cleared.",
       });
     });
-  });
+  };
+  const server = createServer({ connectionsCheckingInterval: 1000 }, onRequest);
   server.requestTimeout = 10000;
   server.headersTimeout = 10000;
   server.keepAliveTimeout = 5000;
