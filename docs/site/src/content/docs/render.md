@@ -95,6 +95,22 @@ and `-`. No spaces, surrounding quotation marks, `Bearer ` prefix or line breaks
 All supplied tokens must be different. Do not enter the variable name, an example
 placeholder or the string `generateValue: true` as the secret.
 
+### Token format rejection after a successful build
+
+If the image builds but startup reports
+`Container credentials must each contain 32-256 URL-safe ASCII characters`,
+correct the **service environment**, not the Docker cache. A short password,
+`#`, `=`, quotes, spaces or a trailing newline is invalid. Use the local Node
+command below to generate a fresh token for each role. Rotate any token that
+was visible in a screenshot or chat; never post the replacements.
+
+Newer images append the invalid variable's **name only**, never its value.
+Older images show just the generic prefix: check `OMM_ADMIN_TOKEN`, the selected
+`OMM_API_TOKEN`/`ANTHROPIC_AUTH_TOKEN`, and `OMM_READ_TOKEN` if present. An unused
+`OMM_READ_TOKEN` must be removed entirely, not set to an empty value. Set
+`PROXY_AUTH_ENABLED=true`, save changes and redeploy. Inspect logs from that
+**new deployment** rather than rereading the failed deployment's history.
+
 ### Generate tokens privately
 
 Use a trusted password manager capable of generating the required format, or run

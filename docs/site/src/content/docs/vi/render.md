@@ -93,6 +93,21 @@ Không có khoảng trắng, dấu ngoặc kép bao quanh, tiền tố `Bearer `
 Mọi token được cung cấp phải khác nhau. Không dùng tên biến, placeholder hay chuỗi
 `generateValue: true` làm giá trị secret.
 
+### Build thành công nhưng token sai định dạng
+
+Nếu image build xong nhưng startup báo
+`Container credentials must each contain 32-256 URL-safe ASCII characters`,
+hãy sửa **Environment của service**, không phải Docker cache. Mật khẩu quá ngắn,
+ký tự `#`, `=`, dấu nháy, khoảng trắng hay xuống dòng cuối chuỗi đều không hợp lệ.
+Dùng lệnh Node cục bộ bên dưới để sinh token mới riêng cho từng vai trò. Token
+đã lộ trong ảnh/chat phải được thay mới; không gửi giá trị thay thế lên đây.
+
+Image mới ghi thêm **tên biến bị lỗi**, không bao giờ ghi giá trị. Image cũ chỉ
+báo chung: kiểm tra `OMM_ADMIN_TOKEN`, `OMM_API_TOKEN`/`ANTHROPIC_AUTH_TOKEN`
+đang dùng, và `OMM_READ_TOKEN` nếu có. Nếu không dùng `OMM_READ_TOKEN`, xóa hẳn
+biến thay vì để rỗng. Đặt `PROXY_AUTH_ENABLED=true`, save rồi redeploy. Xem log
+của **deployment mới**, không đọc lại lịch sử deployment thất bại trước đó.
+
 ### Sinh token riêng tư
 
 Dùng trình quản lý mật khẩu đáng tin cậy hỗ trợ đúng định dạng, hoặc chạy **một
