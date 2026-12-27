@@ -79,3 +79,13 @@ def test_published_tutorial_and_site_instructions_use_current_repository_path() 
     assert "https://molik-labs.github.io/OMM/vi/render/" in readme
     assert "https://molik-labs.github.io/OMM/" in site
     assert "https://molik-labs.github.io/FCC/" not in site
+
+
+@pytest.mark.parametrize("relative", ["README.md", *TUTORIALS])
+def test_friendly_client_token_is_not_a_provider_account_requirement(
+    relative: str,
+) -> None:
+    text = (ROOT / relative).read_text(encoding="utf-8")
+    assert "OMM_API_TOKEN" in text
+    assert "ANTHROPIC_AUTH_TOKEN" in text
+    assert "legacy" in text

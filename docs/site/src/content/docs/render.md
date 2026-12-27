@@ -9,6 +9,36 @@ computer or phone**. Python is the supported backend; this image includes Git
 and the Codex browser-session runtime, not optional language toolchains or an
 OpenCode browser adapter.
 
+## No Anthropic account or key? You can still open Admin
+
+**`ANTHROPIC_AUTH_TOKEN` is a password you generate yourself for OMM clients, not
+an API key issued by Anthropic.** You do not need an Anthropic account to deploy,
+sign in to Admin or enter another provider's key.
+
+For the image already shown in your logs:
+
+1. Privately generate two different random values with the Node command under
+   [Generate tokens privately](#generate-tokens-privately).
+2. Put one in Render Environment as `OMM_ADMIN_TOKEN`, the other as
+   `ANTHROPIC_AUTH_TOKEN`, and set `PROXY_AUTH_ENABLED=true`.
+3. Save/redeploy. Open `/admin/code`; sign in with username `omm` and your
+   **Admin token**, not the model/client token.
+4. Configure your chosen provider through Admin. Only an upstream provider that
+   you actually select may need its own API key/account. These local tokens
+   do not create provider access or free credits.
+
+Newly updated coding containers also accept **`OMM_API_TOKEN` in place of
+`ANTHROPIC_AUTH_TOKEN`**. This friendlier alias applies to the coding container
+entrypoint, not every native launcher or the separate TypeScript preview.
+Older images still need the legacy name until rebuilt. Set only one name; if
+both are present they must match. The existing Blueprint keeps generating the
+legacy variable to avoid invalidating deployed clients during upgrades.
+
+A later `listening on 0.0.0.0:10000` message followed by successful status requests
+shows that process opened its port. Earlier graceful shutdown/port-timeout lines
+alone do not explain why Render stopped a previous instance. Check deployment
+events and set **`/health`**, not `/admin/api/status`, as the public health check.
+
 ## Choose your deployment path
 
 ### A. New service using the Blueprint

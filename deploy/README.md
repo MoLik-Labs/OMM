@@ -145,3 +145,17 @@ suite then caught the new entrypoint outside the approved package-layer set.
 It has been moved into the existing `runtime` composition layer without relaxing
 the import policy. The following commit's full CI is the current release gate;
 the previous image pass is not a substitute for that run or a live Render test.
+
+
+### No Anthropic API key needed for Admin
+
+The coding container's legacy `ANTHROPIC_AUTH_TOKEN` is a self-generated OMM
+client credential, not a key purchased from Anthropic. Generate an independent
+random value; do not reuse `OMM_ADMIN_TOKEN` or an upstream provider secret.
+Updated container entrypoints also accept `OMM_API_TOKEN` instead (not a global
+native-launcher setting). Older deployed images still require the legacy name
+until rebuilt. Set one name; if both exist, they must match. The root Blueprint
+keeps generating the legacy name for compatibility. Keep `PROXY_AUTH_ENABLED=true`
+and use `/health` as the public health check. Sign in to Admin as `omm` with the
+Admin token, then configure your chosen authorized provider. Provider access may
+still require that provider's account/key; local OMM tokens do not grant credits.

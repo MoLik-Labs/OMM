@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <title>OMM · TypeScript workspace</title>
+    <link rel="icon" href="/mark.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to workspace</a>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="Workspace navigation">
+        <a class="brand" href="#drafts"
+          ><img src="/mark.svg" width="36" height="36" alt="" /><span
+            >omm<span class="brand-caption">RESONANCE WORKSPACE</span></span
+          ></a
+        >
+        <div class="workspace-switch">
+          <span class="workspace-icon" aria-hidden="true">M</span
+          ><span
+            >Personal workspace<small>TypeScript edition · preview</small></span
+          >
+        </div>
+        <nav aria-label="Main">
+          <a href="#drafts" data-view="drafts"
+            ><svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 4h10l4 4v12H5zM14 4v5h5M8 13h8M8 16h5" /></svg
+            >Task drafts</a
+          ><a href="#workflows" data-view="workflows"
+            ><svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 5h6v6H4zM14 13h6v6h-6zM10 8h7v5M7 11v6h7" /></svg
+            >Workflows</a
+          ><a href="#runtime" data-view="runtime"
+            ><svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 12h4l3-6 4 12 3-6h4M4 4h16v16H4z" /></svg
+            >Runtime &amp; limits</a
+          >
+        </nav>
+        <div class="sidebar-section">
+          <div class="section-label">
+            SAVED DRAFTS <span id="draft-count">0</span>
+          </div>
+          <ul id="recent-drafts" class="recent-drafts"></ul>
+          <p id="empty-sidebar">Your saved drafts will appear here.</p>
+        </div>
+        <div class="sidebar-footer">
+          <span class="runtime-dot" aria-hidden="true"></span
+          ><span
+            >Node.js control plane<small
+              >No Python process required</small
+            ></span
+          >
+        </div>
+      </aside>
+      <div class="workspace">
+        <header class="topbar">
+          <p>
+            Workspace <span aria-hidden="true">/</span>
+            <strong id="breadcrumb">Task drafts</strong>
+          </p>
+          <div class="topbar-actions">
+            <span class="edition-badge">DRAFTS-ONLY PREVIEW</span
+            ><button id="theme" type="button">Light theme</button>
+          </div>
+        </header>
+        <div id="preview-banner" class="preview-banner" hidden>
+          Public read-only design preview. Edit locally or export; server saving
+          is disabled. Do not enter secrets.
+        </div>
+        <main id="main" tabindex="-1">
+          <div class="notice-row">
+            <p id="status" role="status">
+              Connecting to the TypeScript backend…
+            </p>
+            <button id="reload" class="text-button" type="button">
+              Refresh list
+            </button>
+          </div>
+          <section id="view-drafts" aria-labelledby="drafts-heading">
+            <div class="page-heading">
+              <div>
+                <p class="overline">YOUR NEXT CHANGE</p>
+                <h1 id="drafts-heading">
+                  Task workspace<span class="heading-dot">.</span>
+                </h1>
+                <p>
+                  Give an idea a clear starting point. Nothing runs until an
+                  execution adapter is migrated.
+                </p>
+              </div>
+              <button id="new-draft" class="secondary" type="button">
+                + New draft
+              </button>
+            </div>
+            <div class="editor-layout">
+              <section class="editor" aria-label="Task draft editor">
+                <div class="editor-toolbar">
+                  <span class="draft-state" id="save-state">Unsaved draft</span
+                  ><span id="character-count">0 / 16000</span>
+                </div>
+                <div class="editor-fields">
+                  <label for="saved-choice">Open a saved draft</label
+                  ><select id="saved-choice">
+                    <option value="">Current unsaved draft</option></select
+                  ><label for="title">Task title</label
+                  ><input
+                    id="title"
+                    maxlength="80"
+                    value="Untitled task"
+                    autocomplete="off"
+                    required
+                  /><label for="task">What do you want to work on?</label
+                  ><textarea
+                    id="task"
+                    maxlength="16000"
+                    rows="12"
+                    placeholder="Describe the change, the constraints, and what success looks like. This is a draft, not a model request."
+                  ></textarea>
+                  <p class="editor-hint">
+                    Your text stays in this page until you choose Save draft. No
+                    provider or model receives it.
+                  </p>
+                </div>
+                <div class="editor-footer">
+                  <button id="export" class="text-button" type="button">
+                    Export text <span aria-hidden="true">↗</span>
+                  </button>
+                  <div>
+                    <button
+                      id="remove"
+                      class="danger text-button"
+                      type="button"
+                      disabled
+                    >
+                      Remove</button
+                    ><button id="save" class="primary" type="button" disabled>
+                      Save draft
+                    </button>
+                  </div>
+                </div>
+              </section>
+              <aside class="inspector" aria-labelledby="guidance-heading">
+                <div class="inspector-heading">
+                  <span class="overline">WORKFLOW GUIDANCE</span
+                  ><span class="advisory">Advisory</span>
+                </div>
+                <h2 id="guidance-heading">Start with intent.</h2>
+                <p>
+                  Choose a recipe for the work ahead. It does not change
+                  permissions or start a run.
+                </p>
+                <label for="workflow">Recipe</label
+                ><select id="workflow" disabled>
+                  <option value="code">Code</option>
+                </select>
+                <ol id="recipe-steps"></ol>
+                <div class="deliverable">
+                  <span class="overline">EXPECTED DELIVERABLE</span>
+                  <p id="recipe-deliverable">
+                    Loading the shared workflow catalog…
+                  </p>
+                </div>
+                <button id="append" class="secondary" type="button" disabled>
+                  Append checklist
+                </button>
+                <div class="boundary">
+                  <span class="runtime-dot" aria-hidden="true"></span>
+                  <p>
+                    Draft preparation is implemented.<br /><strong
+                      >Agent execution is not migrated yet.</strong
+                    >
+                  </p>
+                </div>
+              </aside>
+            </div>
+          </section>
+          <section
+            id="view-workflows"
+            aria-labelledby="workflows-heading"
+            hidden
+          >
+            <div class="page-heading">
+              <div>
+                <p class="overline">A SHARED WAY OF WORKING</p>
+                <h1 id="workflows-heading">
+                  Workflow library<span class="heading-dot">.</span>
+                </h1>
+                <p>
+                  The same ten advisory recipes as the established OMM edition.
+                  No execution permissions are granted.
+                </p>
+              </div>
+            </div>
+            <div id="workflow-library" class="workflow-library"></div>
+          </section>
+          <section id="view-runtime" aria-labelledby="runtime-heading" hidden>
+            <div class="page-heading">
+              <div>
+                <p class="overline">IMPLEMENTED, NOT IMPLIED</p>
+                <h1 id="runtime-heading">
+                  Runtime &amp; limits<span class="heading-dot">.</span>
+                </h1>
+                <p>
+                  A native Node.js service and a typed browser client. A careful
+                  migration, not a disguised proxy.
+                </p>
+              </div>
+            </div>
+            <dl class="runtime-list">
+              <div>
+                <dt>Backend</dt>
+                <dd>
+                  TypeScript on Node.js. No Python process, proxy or provider
+                  request.
+                </dd>
+              </div>
+              <div>
+                <dt>Draft storage</dt>
+                <dd id="persistence">Checking backend…</dd>
+              </div>
+              <div>
+                <dt>Concurrency</dt>
+                <dd>
+                  Single process, serialized atomic file replacement, optimistic
+                  revisions. Not a distributed database.
+                </dd>
+              </div>
+              <div>
+                <dt>Bounds</dt>
+                <dd id="limits">Loading…</dd>
+              </div>
+              <div>
+                <dt>Agent sessions, streaming, tools</dt>
+                <dd>
+                  <span class="pending-label">Not migrated</span>Use the
+                  established OMM edition for real coding sessions.
+                </dd>
+              </div>
+              <div>
+                <dt>Model/provider credentials</dt>
+                <dd>Not accepted or stored by this preview.</dd>
+              </div>
+              <div>
+                <dt>Workspace file editing</dt>
+                <dd>
+                  Not exposed. Draft storage is not a filesystem execution
+                  sandbox.
+                </dd>
+              </div>
+              <div>
+                <dt>Deployment</dt>
+                <dd>
+                  Opt-in edition. Does not replace the repository's current
+                  Render Blueprint or Python container.
+                </dd>
+              </div>
+            </dl>
+            <p class="runtime-footnote">
+              A language change alone does not prove a performance gain.
+              Benchmark representative workloads before claiming faster
+              execution.
+            </p>
+            <a
+              class="docs-link"
+              href="https://github.com/MoLik-Labs/OMM/tree/main/ohmymolik/control-plane"
+              >Read the migration and operating guide
+              <span aria-hidden="true">↗</span></a
+            >
+          </section>
+        </main>
+        <footer class="workspace-footer">
+          <span>OH MY MOLIK <span aria-hidden="true">/</span> RESONANCE</span
+          ><span>Independent signals. Shared direction.</span>
+        </footer>
+      </div>
+    </div>
+    <noscript
+      ><p class="noscript">
+        This TypeScript workspace requires JavaScript for its API-backed editor.
+        No draft has been sent or saved. The runtime boundaries above remain
+        readable.
+      </p></noscript
+    >
+  </body>
+</html>

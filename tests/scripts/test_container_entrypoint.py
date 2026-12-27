@@ -73,3 +73,59 @@ def test_credentials_for_different_roles_cannot_be_reused(
     environment[second] = environment[first]
     with pytest.raises(ValueError, match="distinct"):
         validate_environment(environment)
+
+
+def test_friendly_api_token_needs_no_anthropic_credential() -> None:
+    environment = protected()
+    environment["OMM_API_TOKEN"] = environment.pop("ANTHROPIC_AUTH_TOKEN")
+    validate_environment(environment)
+
+
+def test_alias_conflict_is_rejected_without_printing_either_token() -> None:
+    environment = protected()
+    environment["OMM_API_TOKEN"] = "d" * 40
+    with pytest.raises(ValueError, match="disagree") as error:
+        validate_environment(environment)
+    assert environment["OMM_API_TOKEN"] not in str(error.value)
+    assert environment["ANTHROPIC_AUTH_TOKEN"] not in str(error.value)
+
+
+@pytest.mark.parametrize("token", ["", "short", "a" * 40, "c" * 40])
+def test_alias_does_not_weaken_validation_or_role_separation(token: str) -> None:
+    environment = protected()
+    environment.pop("ANTHROPIC_AUTH_TOKEN")
+    environment["OMM_API_TOKEN"] = token
+    with pytest.raises(ValueError):
+        validate_environment(environment)
+
+
+def test_matching_aliases_are_compatible() -> None:
+    environment = protected()
+    environment["OMM_API_TOKEN"] = environment["ANTHROPIC_AUTH_TOKEN"]
+    validate_environment(environment)
+
+
+def test_container_translates_alias_before_server_exec(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from oh_my_molik.runtime import container_entrypoint
+
+    environment = protected()
+    environment["OMM_API_TOKEN"] = environment.pop("ANTHROPIC_AUTH_TOKEN")
+    for key in (*environment, "ANTHROPIC_AUTH_TOKEN"):
+        monkeypatch.delenv(key, raising=False)
+    for key, value in environment.items():
+        monkeypatch.setenv(key, value)
+
+    def capture_exec(file: str, args: list[str]) -> None:
+        assert file == "fcc-server"
+        assert args == ["fcc-server"]
+        assert (
+            container_entrypoint.os.environ["ANTHROPIC_AUTH_TOKEN"]
+            == environment["OMM_API_TOKEN"]
+        )
+        raise RuntimeError("exec captured")
+
+    monkeypatch.setattr(container_entrypoint.os, "execvp", capture_exec)
+    with pytest.raises(RuntimeError, match="exec captured"):
+        container_entrypoint.main()

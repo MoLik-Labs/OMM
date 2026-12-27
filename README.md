@@ -39,6 +39,21 @@ On Render, coding processes and project folders live on the server; a browser
 cannot directly execute a harness or edit folders on your own computer.
 See the [harness-platform roadmap](docs/ohmymolik/harness-platform-plan.vi.md).
 
+### TypeScript frontend/backend migration (opt-in preview)
+
+A new [TypeScript control plane](ohmymolik/control-plane/README.md) runs natively
+on Node.js without starting Python. It introduces the Resonance workspace shell,
+authenticated persistent task drafts, revision/conflict handling and the shared
+workflow library. [Web guide](docs/site/src/content/docs/typescript.md) ·
+[Tiếng Việt](docs/site/src/content/docs/vi/typescript.md).
+
+**This is a drafts-only migration slice, not the replacement coding edition yet.**
+Agent sessions, providers, streaming, approvals, cancellation and workspace tools
+remain on the established runtime until their replacements pass parity gates.
+The existing Render Blueprint is unchanged. No automatic data migration or
+language-based performance claim is made. The public design-preview mode is
+read-only; authenticated draft storage requires an explicitly supplied token.
+
 ### Task workflow preparation (advisory)
 
 Prepare Plan, Build, Code, Debug, Review and other task recipes with bounded
@@ -232,6 +247,23 @@ variables. Open the correct service → **Environment** and set:
 | `ANTHROPIC_AUTH_TOKEN` | A different random token for OMM's model API—not your upstream Anthropic/provider key. |
 | `PROXY_AUTH_ENABLED` | `true` |
 | `OMM_READ_TOKEN` | Optional for manual setup; if supplied, a third distinct token for limited read-only API access. The Blueprint generates it. |
+
+### No Anthropic account? No Anthropic key is required for Admin
+
+`ANTHROPIC_AUTH_TOKEN` is a legacy name for a **self-generated OMM client
+password**, not a credential you obtain from Anthropic. Generate two independent
+random tokens using the Node command below: one for `OMM_ADMIN_TOKEN`, another for
+`ANTHROPIC_AUTH_TOKEN`. Set `PROXY_AUTH_ENABLED=true`, save/redeploy, then sign in
+as `omm` using the Admin token. Configure your chosen provider in Admin afterward;
+that provider may require its own account/key. An OMM token does not grant free
+provider access.
+
+Updated coding containers also accept **`OMM_API_TOKEN` instead of
+`ANTHROPIC_AUTH_TOKEN`**. This is a container-startup alias, not an upstream key or
+Admin password. For an already-deployed older image, use the legacy name until
+rebuilt. Set only one of these names; if both exist they must match. The Blueprint
+keeps its existing generated legacy variable for upgrade compatibility. You do
+not need to buy an Anthropic key, disable authentication or share secrets.
 
 Generate each token separately on your own computer with either Node.js or Python:
 

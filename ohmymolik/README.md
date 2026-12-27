@@ -160,3 +160,12 @@ study with an original wave/orbit mark and an interactive wave-superposition
 experiment. It does not replace the production icons, rewrite the Python backend,
 or claim quantum-computing capabilities. Build/run and scientific limitations are
 explained in its README.
+
+
+## TypeScript control plane (opt-in)
+
+The [TypeScript workspace preview](control-plane/README.md) adds a native Node.js
+backend and shared frontend shell without running Python. It implements draft
+storage and advisory workflows, not coding-adapter parity. The Rust harness and
+the supported legacy edition are unchanged; see the migration gates before
+choosing an edition for actual coding.

@@ -39,6 +39,8 @@ services:
         generateValue: true
       - key: PROXY_AUTH_ENABLED
         value: "true"
+      # Legacy name for an OMM client password, NOT an Anthropic provider key.
+      # Keep this generated name for existing-image/client compatibility.
       - key: ANTHROPIC_AUTH_TOKEN
         generateValue: true
       - key: PYTHONUNBUFFERED
