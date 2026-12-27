@@ -9,6 +9,38 @@ computer or phone**. Python is the supported backend; this image includes Git
 and the Codex browser-session runtime, not optional language toolchains or an
 OpenCode browser adapter.
 
+## Recommended free-tier automation
+
+The root Blueprint is the recommended coding edition for a new free service:
+Render generates separate strong OMM credentials, enables authentication, uses
+`/health`, binds `0.0.0.0` and auto-deploys `main`. There is no provider-key prompt
+blocking initial setup. Configure your chosen provider privately after sign-in.
+Free-oriented defaults use `PROVIDER_MAX_CONCURRENCY=1`,
+`PROVIDER_MAX_ATTEMPTS=3` and `FCC_OPEN_BROWSER=false`. Provider admission is not
+a global Codex process/session/memory cap. Use one active coding session at a
+time; these defaults are conservative choices, not measured speedup claims.
+
+For an **existing/manual service**, explicitly run this locally from the repo:
+
+```sh
+node deploy/render/setup.mjs
+```
+
+The Node-only helper creates private `.env.render.local`, generates independent
+strong tokens and prints no secret values. Import the file via the service's
+Environment editor, then save/redeploy. It never overwrites an existing file,
+installs tools, calls Render or changes a cloud account. This replaces OMM
+credentials: remove a pre-existing `OMM_API_TOKEN` first because this compatible
+file uses `ANTHROPIC_AUTH_TOKEN`; update clients after import. Keep the file
+private, out of chat/source/images, and remove it when no longer needed.
+Existing manual services do not automatically become Blueprint-managed.
+See the [complete local helper guide](https://github.com/MoLik-Labs/OMM/tree/main/deploy/render).
+
+**Free sleep, cold starts, ephemeral disk and memory limits remain.** Export
+important work before restarting/redeploying. No keep-awake pings, automatic
+paid resources, provider credits or automatic Full access permissions are added.
+The separate TypeScript edition remains a draft workspace, not coding parity.
+
 ## No Anthropic account or key? You can still open Admin
 
 **`ANTHROPIC_AUTH_TOKEN` is a password you generate yourself for OMM clients, not

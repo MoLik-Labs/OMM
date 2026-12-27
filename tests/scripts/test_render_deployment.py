@@ -50,6 +50,10 @@ def test_container_explicitly_bundles_locked_coding_runtime_without_install_hook
 
 
 class RenderService(TypedDict):
+    plan: str
+    branch: str
+    autoDeploy: bool
+    region: str
     runtime: str
     healthCheckPath: str
     numInstances: int
@@ -77,10 +81,22 @@ def test_render_blueprint_keeps_independent_credentials_and_public_health() -> N
     assert service["runtime"] == "docker"
     assert service["healthCheckPath"] == "/health"
     assert service["numInstances"] == 1
+    assert service["plan"] == "free"
+    assert service["branch"] == "main"
+    assert service["autoDeploy"] is True
+    assert service["region"] == "singapore"
     values = {item["key"]: item for item in service["envVars"]}
     for key in ("OMM_ADMIN_TOKEN", "OMM_READ_TOKEN", "ANTHROPIC_AUTH_TOKEN"):
         assert values[key] == {"key": key, "generateValue": True}
     assert values["PROXY_AUTH_ENABLED"]["value"] == "true"
+    assert values["HOST"]["value"] == "0.0.0.0"
+    assert values["FCC_OPEN_BROWSER"]["value"] == "false"
+    assert values["PROVIDER_MAX_CONCURRENCY"]["value"] == "1"
+    assert values["PROVIDER_MAX_ATTEMPTS"]["value"] == "3"
+    assert (
+        "OPENAI_API_KEY" not in values
+    )  # Configure the chosen provider after sign-in.
+    assert all(item.get("sync") is not False for item in service["envVars"])
     assert "disk" not in service  # Free edition must not imply persistence.
 
 

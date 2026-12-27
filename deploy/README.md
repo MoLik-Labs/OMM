@@ -32,6 +32,26 @@ particular, updating an image does not create missing environment variables on
 an existing service. The exact credential-refusal error and its safe recovery
 are documented in each tutorial; keep the startup guard enabled.
 
+## Free-tier automation
+
+For the least manual setup, create a **new Blueprint** from the root
+`render.yaml`: Render generates the three OMM credentials, sets protected
+startup and `/health`, and deploys `main` automatically. No upstream provider
+key is requested by the Blueprint; choose/configure one privately after sign-in.
+The profile uses one admitted operation per provider, three tries per model and
+`FCC_OPEN_BROWSER=false`. It does not enforce a global session/memory cap.
+
+For an existing manual service, run `node deploy/render/setup.mjs` locally and
+privately import `.env.render.local` into that service's Environment. The helper
+prints no secrets, installs nothing and never overwrites existing files. It
+replaces the OMM tokens; remove a pre-existing `OMM_API_TOKEN` alias before
+importing the generated legacy-named token, then update clients. Read the
+[full free setup guide](render/README.md) before importing or rotating secrets.
+
+Free sleep/ephemeral storage/memory limits remain; no keep-alive evasion, paid
+resource, automatic permission grant or provider credit is created. Export
+important files before redeploy and keep one active coding session at a time.
+
 ## Render deployment
 
 1. Deploy the repository's `render.yaml` Blueprint, or update an existing Docker

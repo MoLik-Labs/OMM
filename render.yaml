@@ -17,7 +17,7 @@
 # For sustained coding/traffic move to starter
 # or higher — free instances sleep after inactivity and restart cold. Provider
 # API keys are normally configured in the Admin UI after the first deploy; the
-# optional OPENAI_API_KEY below shows how to seed one from the environment.
+# optional provider keys can be added later without a mandatory Blueprint prompt.
 services:
   - type: web
     name: oh-my-molik
@@ -45,5 +45,13 @@ services:
         generateValue: true
       - key: PYTHONUNBUFFERED
         value: "1"
-      - key: OPENAI_API_KEY
-        sync: false
+      # Conservative provider admission for the small free instance. This does
+      # not cap Codex process memory or isolate simultaneous coding sessions.
+      - key: PROVIDER_MAX_CONCURRENCY
+        value: "1"
+      - key: PROVIDER_MAX_ATTEMPTS
+        value: "3"
+      - key: FCC_OPEN_BROWSER
+        value: "false"
+      - key: HOST
+        value: "0.0.0.0"
