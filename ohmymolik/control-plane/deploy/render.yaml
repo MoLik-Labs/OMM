@@ -1,0 +1,27 @@
+# Opt-in native Node preview; deliberately separate from the root coding Blueprint.
+# In Render: New > Blueprint > Advanced > Blueprint Path:
+# ohmymolik/control-plane/deploy/render.yaml
+# Free instances have EPHEMERAL disk. Export drafts before redeploy/restart.
+services:
+  - type: web
+    name: omm-typescript-workspace
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    autoDeploy: false
+    numInstances: 1
+    buildCommand: npm ci --prefix ohmymolik/control-plane --include=dev --ignore-scripts --no-audit --no-fund && npm run build --prefix ohmymolik/control-plane
+    startCommand: node ohmymolik/control-plane/dist/main.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22.23.4"
+      - key: HOST
+        value: "0.0.0.0"
+      - key: OMM_ADMIN_TOKEN
+        generateValue: true
+      - key: OMM_DATA_DIR
+        value: "/tmp/omm-typescript-drafts"
+      - key: OMM_DESIGN_PREVIEW
+        value: "0"

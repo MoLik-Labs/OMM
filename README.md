@@ -39,6 +39,21 @@ On Render, coding processes and project folders live on the server; a browser
 cannot directly execute a harness or edit folders on your own computer.
 See the [harness-platform roadmap](docs/ohmymolik/harness-platform-plan.vi.md).
 
+### TypeScript frontend/backend migration (opt-in preview)
+
+A new [TypeScript control plane](ohmymolik/control-plane/README.md) runs natively
+on Node.js without starting Python. It introduces the Resonance workspace shell,
+authenticated persistent task drafts, revision/conflict handling and the shared
+workflow library. [Web guide](docs/site/src/content/docs/typescript.md) ·
+[Tiếng Việt](docs/site/src/content/docs/vi/typescript.md).
+
+**This is a drafts-only migration slice, not the replacement coding edition yet.**
+Agent sessions, providers, streaming, approvals, cancellation and workspace tools
+remain on the established runtime until their replacements pass parity gates.
+The existing Render Blueprint is unchanged. No automatic data migration or
+language-based performance claim is made. The public design-preview mode is
+read-only; authenticated draft storage requires an explicitly supplied token.
+
 ### Task workflow preparation (advisory)
 
 Prepare Plan, Build, Code, Debug, Review and other task recipes with bounded

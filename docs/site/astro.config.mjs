@@ -63,6 +63,7 @@ export default defineConfig({
       items: [
         { label: 'Overview', translations: { vi: 'Tổng quan' }, slug: '' },
         { label: 'Deploy to Render', translations: { vi: 'Triển khai Render' }, slug: 'render' },
+        { label: 'TypeScript preview', translations: { vi: 'Preview TypeScript' }, slug: 'typescript' },
         ...[
           ['quickstart', 'Quick start', 'Cài đặt nhanh'],
           ['first-request', 'First request', 'Yêu cầu đầu tiên'],

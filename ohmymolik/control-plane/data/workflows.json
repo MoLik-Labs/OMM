@@ -1,0 +1,132 @@
+{
+  "schema_version": 1,
+  "execution_enabled": false,
+  "workflows": [
+    {
+      "id": "plan",
+      "title": "Plan",
+      "steps": [
+        "Inspect the relevant project scope without changing files.",
+        "Identify constraints, acceptance criteria and unresolved questions.",
+        "Propose ordered implementation steps, tests, risks and rollback."
+      ],
+      "deliverable": "A scoped plan; no code changes or claimed execution."
+    },
+    {
+      "id": "build",
+      "title": "Build",
+      "steps": [
+        "Inspect the build target, prerequisites and existing build instructions.",
+        "Prepare minimal implementation changes within approved scope.",
+        "Run approved build and smoke checks; record artifacts and failures."
+      ],
+      "deliverable": "A reproducible build report; distinguish created artifacts from planned ones."
+    },
+    {
+      "id": "code",
+      "title": "Code",
+      "steps": [
+        "Inspect the relevant code and define observable acceptance criteria.",
+        "Add a failing regression or behavior test before the change where feasible.",
+        "Implement a focused patch, run relevant checks and review the diff."
+      ],
+      "deliverable": "A focused patch with test evidence and remaining limitations."
+    },
+    {
+      "id": "debug",
+      "title": "Debug",
+      "steps": [
+        "Reproduce the failure and record expected versus actual behavior.",
+        "Investigate the root cause before changing implementation.",
+        "Apply the smallest justified fix and verify a regression test."
+      ],
+      "deliverable": "Root cause, reproduction, patch and before/after verification."
+    },
+    {
+      "id": "review",
+      "title": "Review",
+      "steps": [
+        "Read the diff and surrounding contracts without editing files.",
+        "Check correctness, permission boundaries, compatibility and missing tests.",
+        "Report actionable findings with locations, evidence and severity."
+      ],
+      "deliverable": "Evidence-backed findings; do not claim an unrun test passed."
+    },
+    {
+      "id": "test",
+      "title": "Test",
+      "steps": [
+        "Identify public contracts, failure modes and a meaningful test oracle.",
+        "Cover boundaries, malformed inputs and relevant concurrent behavior.",
+        "Run approved tests and distinguish test infrastructure from product failures."
+      ],
+      "deliverable": "Regression coverage and an explicit passed/failed/not-run report."
+    },
+    {
+      "id": "refactor",
+      "title": "Refactor",
+      "steps": [
+        "Capture current behavior and invariants with characterization tests.",
+        "Change one architectural boundary at a time without adding features.",
+        "Compare behavior, run checks and review compatibility and rollback."
+      ],
+      "deliverable": "A behavior-preserving patch with evidence for retained invariants."
+    },
+    {
+      "id": "docs",
+      "title": "Docs",
+      "steps": [
+        "Identify the audience and verify the source of truth.",
+        "Write concise instructions and separate implemented from planned behavior.",
+        "Check links and commands when approved; preserve upstream attribution."
+      ],
+      "deliverable": "Accurate documentation with verified commands and known limitations."
+    },
+    {
+      "id": "performance",
+      "title": "Performance",
+      "steps": [
+        "Define a representative workload and collect a correctness baseline.",
+        "Profile before optimizing; change one measured bottleneck.",
+        "Compare repeated runs, variance, memory and correctness before claiming gains."
+      ],
+      "deliverable": "Reproducible measurements; no invented speed or token-saving claims."
+    },
+    {
+      "id": "research",
+      "title": "Research",
+      "steps": [
+        "Define the question and pin relevant source revisions.",
+        "Inspect evidence, licensing and compatibility without executing untrusted code.",
+        "Separate upstream claims from reproduced results and propose a bounded experiment."
+      ],
+      "deliverable": "A source-backed comparison and explicit uncertainties."
+    }
+  ],
+  "profiles": [
+    {
+      "id": "economy",
+      "input_tokens": 4000,
+      "output_tokens": 1024,
+      "reserve_tokens": 1024
+    },
+    {
+      "id": "balanced",
+      "input_tokens": 12000,
+      "output_tokens": 2048,
+      "reserve_tokens": 1024
+    },
+    {
+      "id": "deep",
+      "input_tokens": 24000,
+      "output_tokens": 4096,
+      "reserve_tokens": 1024
+    },
+    {
+      "id": "local-expanded",
+      "input_tokens": 65536,
+      "output_tokens": 16384,
+      "reserve_tokens": 1024
+    }
+  ]
+}

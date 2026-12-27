@@ -9,6 +9,8 @@ description: Operate Oh My Molik, coding sessions and the integrated FCC layer.
 
 Oh My Molik integrates the FCC routing layer with a web control plane for coding sessions and model providers. The Python runtime is supported; browser sessions currently use Codex. Other harness launchers are CLI integrations, not browser adapters. The standalone Rust harness and Go port remain experimental. Remote browser project paths belong to the server, not your device.
 
+[TypeScript workspace preview](typescript/): native Node.js draft APIs and a shared frontend shell; not coding-session parity yet.
+
 <nav class="start-grid" aria-label="Start here">
   <a href="#quickstart"><strong>Install Oh My Molik</strong><span>Start the control plane and FCC layer.</span></a>
   <a href="#clients"><strong>Connect a client</strong><span>Use your tools and agents.</span></a>
