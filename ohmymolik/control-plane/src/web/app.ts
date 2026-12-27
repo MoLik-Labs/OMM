@@ -1,6 +1,7 @@
 import type {
   Bootstrap,
   Draft,
+  DraftBackup,
   DraftInput,
   DraftSummary,
   Workflow,
@@ -37,6 +38,11 @@ let revision = 0,
 let loadingDraft = 0;
 let listRequest = 0;
 const requests = new Set<AbortController>();
+const BACKUP_BYTES = 4 * 1024 * 1024;
+const backupFile = el<HTMLInputElement>("backup-file");
+const backupConsent = el<HTMLInputElement>("backup-consent");
+let selectedBackup: DraftBackup | null = null;
+let backupSelection = 0;
 
 async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
   const controller = new AbortController();
@@ -82,6 +88,24 @@ function recipe(): Workflow | undefined {
   return bootstrap?.catalog.workflows.find((w) => w.id === workflow.value);
 }
 function controls(): void {
+  const canRestore = !!bootstrap && !bootstrap.read_only;
+  el<HTMLButtonElement>("backup-download").disabled =
+    busy || !bootstrap || summaries.length === 0;
+  backupFile.disabled = busy || !canRestore;
+  backupConsent.disabled = busy || !canRestore || !selectedBackup;
+  el<HTMLButtonElement>("backup-restore").disabled =
+    busy ||
+    !canRestore ||
+    !selectedBackup ||
+    !backupConsent.checked ||
+    summaries.length > 0;
+  el("backup-availability").textContent = !bootstrap
+    ? "Connect to the backend to check restore availability."
+    : bootstrap.read_only
+      ? "Public preview cannot restore or expose saved drafts."
+      : summaries.length > 0
+        ? "Restore is blocked while server drafts exist. Download their backup before removing anything; there is no replace-all action."
+        : "The server list is empty. Restore validates the entire file before one atomic save. No automatic retry.";
   save.disabled = busy || !bootstrap || bootstrap.read_only;
   remove.disabled = busy || !bootstrap || bootstrap.read_only || revision === 0;
   create.disabled = busy;
@@ -388,6 +412,176 @@ el<HTMLButtonElement>("export").addEventListener("click", () => {
 });
 el<HTMLButtonElement>("reload").addEventListener("click", () => {
   if (!busy) void reloadList();
+});
+function downloadFile(contents: string, type: string, filename: string): void {
+  const url = URL.createObjectURL(new Blob([contents], { type }));
+  const link = node("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function inspectBackup(value: unknown): DraftBackup {
+  if (!bootstrap || !value || typeof value !== "object" || Array.isArray(value))
+    throw new Error(
+      "Choose a version 1 OMM draft backup, not a store file or configuration export.",
+    );
+  const b = value as Record<string, unknown>;
+  if (
+    Object.keys(b).some(
+      (key) =>
+        !["format", "schema_version", "exported_at", "drafts"].includes(key),
+    ) ||
+    b.format !== "omm.draft-backup" ||
+    b.schema_version !== 1 ||
+    typeof b.exported_at !== "string" ||
+    b.exported_at.length > 40 ||
+    !Number.isFinite(Date.parse(b.exported_at)) ||
+    !Array.isArray(b.drafts) ||
+    b.drafts.length < 1 ||
+    b.drafts.length > bootstrap.constraints.max_drafts
+  )
+    throw new Error(
+      "Unsupported backup. Choose a version 1 OMM backup with 1–32 drafts.",
+    );
+  for (const item of b.drafts as unknown[]) {
+    if (!item || typeof item !== "object" || Array.isArray(item))
+      throw new Error("Invalid backup entry.");
+    const d = item as Record<string, unknown>;
+    if (
+      Object.keys(d).some(
+        (key) => !["title", "task", "workflow"].includes(key),
+      ) ||
+      typeof d.title !== "string" ||
+      !d.title.trim() ||
+      d.title.length > bootstrap.constraints.max_title ||
+      d.title.includes("\0") ||
+      typeof d.task !== "string" ||
+      d.task.length > bootstrap.constraints.max_task ||
+      d.task.includes("\0") ||
+      typeof d.workflow !== "string" ||
+      !bootstrap.catalog.workflows.some((w) => w.id === d.workflow)
+    )
+      throw new Error(
+        "Invalid backup title, text, workflow or extra fields. Nothing was uploaded.",
+      );
+  }
+  return value as DraftBackup;
+}
+backupFile.addEventListener("change", () => {
+  const selection = ++backupSelection;
+  selectedBackup = null;
+  backupConsent.checked = false;
+  el("backup-preview").replaceChildren();
+  el("backup-preview").hidden = true;
+  controls();
+  const file = backupFile.files?.[0];
+  el("backup-file-status").textContent = file
+    ? "Reading and checking the selected file locally…"
+    : "No file selected. Nothing was uploaded.";
+  if (!file) return;
+  if (file.size > BACKUP_BYTES) {
+    el("backup-file-status").textContent =
+      "Backup exceeds 4 MiB. Nothing was uploaded.";
+    return;
+  }
+  void file
+    .arrayBuffer()
+    .then((bytes) => {
+      if (selection !== backupSelection) return;
+      const value: unknown = JSON.parse(
+        new TextDecoder("utf-8", { fatal: true }).decode(bytes),
+      );
+      selectedBackup = inspectBackup(value);
+      el("backup-preview").hidden = false;
+      for (const draft of selectedBackup.drafts)
+        el("backup-preview").append(node("li", draft.title));
+      el("backup-file-status").textContent =
+        `${selectedBackup.drafts.length} draft ${selectedBackup.drafts.length === 1 ? "copy" : "copies"} selected. No upload yet. Review the list and consent before restoring.`;
+      controls();
+    })
+    .catch(() => {
+      if (selection !== backupSelection) return;
+      selectedBackup = null;
+      el("backup-file-status").textContent =
+        "Unsupported or invalid UTF-8 draft backup. Nothing was uploaded. Choose an OMM draft backup with no extra fields.";
+      controls();
+    });
+});
+backupConsent.addEventListener("change", controls);
+el<HTMLButtonElement>("backup-download").addEventListener("click", () => {
+  if (busy || !bootstrap || summaries.length === 0) return;
+  busy = true;
+  controls();
+  void api<DraftBackup>("/api/drafts/backup")
+    .then((value) => {
+      downloadFile(
+        JSON.stringify(value),
+        "application/json;charset=utf-8",
+        "omm-drafts-backup.json",
+      );
+      message(
+        "Saved-draft backup downloaded. Unsaved editor text was not included. Keep the plaintext file private.",
+      );
+    })
+    .catch((error) =>
+      message(
+        `Backup download failed: ${(error as Error).message} Editor text kept.`,
+      ),
+    )
+    .finally(() => {
+      busy = false;
+      controls();
+    });
+});
+el<HTMLButtonElement>("backup-restore").addEventListener("click", () => {
+  if (
+    busy ||
+    !bootstrap ||
+    bootstrap.read_only ||
+    !selectedBackup ||
+    !backupConsent.checked ||
+    summaries.length > 0
+  )
+    return;
+  const payload = selectedBackup;
+  busy = true;
+  ++loadingDraft;
+  ++listRequest;
+  controls();
+  void api<{ drafts: DraftSummary[]; imported: number }>(
+    "/api/drafts/restore",
+    { method: "POST", body: JSON.stringify(payload) },
+  )
+    .then((result) => {
+      summaries = result.drafts;
+      // Recovered records have fresh identities; never leave a stale editor attached to an old server id.
+      id = crypto.randomUUID();
+      revision = 0;
+      dirty = dirty || !!task.value || title.value !== "Untitled task";
+      ++editingVersion;
+      ++backupSelection;
+      selectedBackup = null;
+      backupFile.value = "";
+      backupConsent.checked = false;
+      el("backup-preview").replaceChildren();
+      el("backup-preview").hidden = true;
+      el("backup-file-status").textContent =
+        `Restored ${result.imported} draft ${result.imported === 1 ? "copy" : "copies"} with new identifiers. The backup file was not retained by the server.`;
+      renderList();
+      message(
+        `Restored ${result.imported} draft ${result.imported === 1 ? "copy" : "copies"}. Your current editor text was kept as an unsaved local draft. Choose a restored draft explicitly to open it.`,
+      );
+    })
+    .catch((error) =>
+      message(
+        `${(error as Error).message} Editor text kept. If the response was interrupted, refresh the list before retrying; restore never overwrites a nonempty list.`,
+      ),
+    )
+    .finally(() => {
+      busy = false;
+      controls();
+    });
 });
 const theme = el<HTMLButtonElement>("theme");
 function setTheme(value: string): void {

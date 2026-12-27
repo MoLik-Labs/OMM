@@ -53,6 +53,40 @@ and unencrypted; it is not a distributed database or multi-user sandbox. Bounds
 are 32 drafts, 80 title characters, 16,000 task characters, 96 KiB request bodies
 and a 4 MiB store file. Export local text before reconciling a revision conflict.
 
+## Back up and restore saved drafts
+
+Open **Runtime & limits → Backups & recovery** in the native TypeScript edition.
+
+1. Save current edits first or use the draft editor's text export. The server
+   backup includes **saved drafts only**, not unsaved text.
+2. Choose **Download draft backup** and keep the JSON private. It contains
+   plaintext task content, which may include sensitive information you typed.
+3. In an **empty authenticated TypeScript workspace**, choose the portable JSON.
+   The browser checks it locally and shows draft titles before upload. Review,
+   explicitly consent, then choose **Restore draft copies**.
+4. The server validates all entries again and commits one atomic batch. It never
+   replaces a nonempty list: a concurrent save returns 409 without overwriting.
+   Prefer a fresh private store; do not delete existing work just to bypass this
+   guard. Export before any deliberate removal.
+5. Restored copies have fresh IDs/revision 1. Current editor text stays intact as
+   an unsaved local draft; select a restored entry explicitly to open it.
+
+The portable v1 format allows 1–32 drafts with the usual field bounds; the
+restore body is capped at 4 MiB, with one admitted restore at a time. Ordinary
+draft writes retain their 96 KiB cap. Invalid UTF-8/JSON, unsupported versions,
+unknown workflows/fields and any invalid entry reject the entire import. After
+an interrupted response, refresh the list before retrying: an accepted restore
+cannot be repeated into a nonempty target. There are no automatic retries or
+periodic uploads.
+
+This is **not** a backup of project files, providers, credentials, legacy agent
+sessions or the root Render coding edition. Do not import `drafts.json` or
+`.env.render.local`. Backups are neither encrypted nor signed by OMM. Public
+preview cannot restore or expose saved drafts. A corrupt store still fails
+closed; recover a valid portable backup into a fresh private data directory,
+leaving the refused file untouched offline. Export before redeploy—free Render
+storage is still ephemeral, and work without a backup cannot be reconstructed.
+
 ## What is not migrated
 
 **Coding sessions, providers/credential management, real agent execution,

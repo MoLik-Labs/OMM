@@ -1,8 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import { request as httpRequest } from "node:http";
 import { randomBytes, randomUUID } from "node:crypto";
-import { buildServer, MAX_BODY_BYTES } from "../dist/server.js";
+import {
+  buildServer,
+  MAX_BODY_BYTES,
+  MAX_BACKUP_BYTES,
+} from "../dist/server.js";
 import { DraftStore } from "../dist/store.js";
 const fields = {
   expected_revision: 0,
@@ -30,6 +35,7 @@ async function fixture(t, readOnly = false) {
   };
   return {
     token,
+    server,
     store,
     base,
     headers,
@@ -193,4 +199,146 @@ test("production configuration cannot silently start without a valid credential"
   const store = await DraftStore.create(null);
   for (const token of [null, "", "short", " ".repeat(48)])
     await assert.rejects(buildServer({ token, readOnly: false, store }));
+});
+
+test("backup API is authenticated, plaintext data only, and restore cannot overwrite existing drafts", async (t) => {
+  const f = await fixture(t),
+    id = randomUUID();
+  assert.equal((await fetch(f.base + "/api/drafts/backup")).status, 401);
+  await f.store.save(id, 0, fields);
+  const exported = await f.get("/api/drafts/backup");
+  assert.equal(exported.status, 200);
+  assert.match(exported.headers.get("content-disposition"), /attachment/);
+  assert.equal(exported.headers.get("cache-control"), "no-store");
+  const backup = await exported.json();
+  assert.deepEqual(backup.drafts, [
+    { title: fields.title, task: fields.task, workflow: fields.workflow },
+  ]);
+  assert.ok(!JSON.stringify(backup).includes(f.token));
+  assert.ok(!JSON.stringify(backup).includes(id));
+  const blocked = await f.get("/api/drafts/restore", {
+    method: "POST",
+    body: JSON.stringify(backup),
+  });
+  assert.equal(blocked.status, 409);
+  assert.equal(f.store.get(id).task, fields.task);
+  await f.store.remove(id, 1);
+  const restored = await f.get("/api/drafts/restore", {
+    method: "POST",
+    body: JSON.stringify(backup),
+  });
+  assert.equal(restored.status, 200);
+  assert.equal((await restored.json()).imported, 1);
+  assert.notEqual(f.store.list()[0].id, id);
+});
+
+test("restore retains CSRF, read-only, UTF-8 and body-size boundaries", async (t) => {
+  const f = await fixture(t);
+  const backup = {
+    format: "omm.draft-backup",
+    schema_version: 1,
+    exported_at: new Date().toISOString(),
+    drafts: [
+      { title: fields.title, task: fields.task, workflow: fields.workflow },
+    ],
+  };
+  assert.equal(
+    (
+      await f.get("/api/drafts/restore", {
+        method: "POST",
+        headers: { Origin: "https://outside.invalid" },
+        body: JSON.stringify(backup),
+      })
+    ).status,
+    403,
+  );
+  assert.equal(
+    (
+      await f.get("/api/drafts/restore", {
+        method: "POST",
+        body: Buffer.from([0xc3, 0x28]),
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await f.get("/api/drafts/restore", {
+        method: "POST",
+        body: " ".repeat(MAX_BACKUP_BYTES + 1),
+      })
+    ).status,
+    413,
+  );
+  assert.equal(
+    (
+      await f.get("/api/drafts/restore", {
+        method: "POST",
+        body: JSON.stringify(backup),
+      })
+    ).status,
+    200,
+  );
+  const preview = await fixture(t, true);
+  assert.equal(
+    (
+      await preview.get("/api/drafts/restore", {
+        method: "POST",
+        body: JSON.stringify(backup),
+      })
+    ).status,
+    403,
+  );
+  assert.deepEqual(
+    (await (await preview.get("/api/drafts/backup")).json()).drafts,
+    [],
+  );
+});
+
+test("only one large restore body is admitted and disconnect releases its slot", async (t) => {
+  const f = await fixture(t);
+  const incoming = once(f.server, "request");
+  const client = httpRequest(f.base + "/api/drafts/restore", {
+    method: "POST",
+    headers: { ...f.headers, "Content-Length": "100" },
+  });
+  client.on("error", () => {});
+  client.write("{");
+  const [request] = await incoming;
+  const aborted = once(request, "aborted");
+  const second = await f.get("/api/drafts/restore", {
+    method: "POST",
+    body: "{}",
+  });
+  assert.equal(second.status, 503);
+  client.destroy();
+  await aborted;
+  const retry = await f.get("/api/drafts/restore", {
+    method: "POST",
+    body: "{}",
+  });
+  assert.equal(retry.status, 400);
+  assert.deepEqual(f.store.list(), []);
+});
+
+test("a full 32-draft backup above the ordinary request cap restores atomically", async (t) => {
+  const f = await fixture(t);
+  const backup = {
+    format: "omm.draft-backup",
+    schema_version: 1,
+    exported_at: new Date().toISOString(),
+    drafts: Array.from({ length: 32 }, (_, i) => ({
+      title: `Recovered ${i}`,
+      task: "\u0001".repeat(16000),
+      workflow: "code",
+    })),
+  };
+  const body = JSON.stringify(backup);
+  assert.ok(Buffer.byteLength(body) > MAX_BODY_BYTES);
+  assert.ok(Buffer.byteLength(body) < MAX_BACKUP_BYTES);
+  const response = await f.get("/api/drafts/restore", { method: "POST", body });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).imported, 32);
+  const exported = await (await f.get("/api/drafts/backup")).json();
+  assert.deepEqual(exported.drafts, backup.drafts);
 });

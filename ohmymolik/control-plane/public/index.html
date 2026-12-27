@@ -258,6 +258,82 @@
                 </dd>
               </div>
             </dl>
+            <section class="backup-panel" aria-labelledby="backup-heading">
+              <div class="backup-heading">
+                <p class="overline">PORTABLE, NOT AUTOMATIC</p>
+                <h2 id="backup-heading">Backups &amp; recovery</h2>
+                <p>
+                  Save a private copy before a free-tier restart or redeploy.
+                  This covers saved TypeScript drafts only—not project files,
+                  agent sessions or credentials.
+                </p>
+              </div>
+              <div class="backup-grid">
+                <div class="backup-card">
+                  <h3>Download saved drafts</h3>
+                  <p>
+                    Your current unsaved editor text is not included. Save it
+                    first or use Export text in the draft editor.
+                  </p>
+                  <button
+                    id="backup-download"
+                    class="secondary"
+                    type="button"
+                    disabled
+                  >
+                    Download draft backup
+                  </button>
+                  <p class="backup-warning">
+                    Plaintext JSON can contain private task text. Store it
+                    securely; do not attach it to chat, issues or public
+                    repositories.
+                  </p>
+                </div>
+                <div class="backup-card">
+                  <h3>Restore into an empty list</h3>
+                  <label for="backup-file"
+                    >OMM draft backup file · JSON, up to 4 MiB</label
+                  >
+                  <input
+                    id="backup-file"
+                    type="file"
+                    accept=".json,application/json"
+                    aria-describedby="backup-file-status"
+                    disabled
+                  />
+                  <p id="backup-file-status" role="status">
+                    No file selected. Selection and preview are local; nothing
+                    is uploaded yet.
+                  </p>
+                  <ul
+                    id="backup-preview"
+                    tabindex="0"
+                    hidden
+                    class="backup-preview"
+                    aria-label="Drafts selected for restore"
+                  ></ul>
+                  <label class="backup-consent"
+                    ><input id="backup-consent" type="checkbox" disabled /><span
+                      >I understand this restores new draft copies only into an
+                      empty server list. It does not replace existing drafts or
+                      restore project files.</span
+                    ></label
+                  >
+                  <button
+                    id="backup-restore"
+                    aria-describedby="backup-availability backup-file-status"
+                    class="secondary"
+                    type="button"
+                    disabled
+                  >
+                    Restore draft copies
+                  </button>
+                  <p id="backup-availability">
+                    Connect to the backend to check restore availability.
+                  </p>
+                </div>
+              </div>
+            </section>
             <p class="runtime-footnote">
               A language change alone does not prove a performance gain.
               Benchmark representative workloads before claiming faster

@@ -1,7 +1,7 @@
 import { test as base, expect } from "@playwright/test";
 import { once } from "node:events";
 import { randomBytes, randomUUID } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DraftStore } from "../dist/store.js";
@@ -200,6 +200,11 @@ test("public design preview cannot save, remove, or issue model requests", async
       .click();
     await expect(page.locator("#save")).toBeDisabled();
     await expect(page.locator("#remove")).toBeDisabled();
+    await page.locator('nav [data-view="runtime"]').click();
+    await expect(page.locator("#backup-file")).toBeDisabled();
+    await expect(page.locator("#backup-consent")).toBeDisabled();
+    await expect(page.locator("#backup-restore")).toBeDisabled();
+    await expect(page.locator("#backup-download")).toBeDisabled();
     expect(writes).toEqual([]);
     expect(store.list()).toEqual([]);
     page.once("dialog", (dialog) => dialog.accept());
@@ -210,4 +215,161 @@ test("public design preview cannot save, remove, or issue model requests", async
       server.closeAllConnections();
     });
   }
+});
+
+function portableBackup(task = "Portable work") {
+  return {
+    format: "omm.draft-backup",
+    schema_version: 1,
+    exported_at: new Date().toISOString(),
+    drafts: [{ title: "Recovered ∿", task, workflow: "code" }],
+  };
+}
+async function selectBackup(page, value) {
+  await page.locator("#backup-file").setInputFiles({
+    name: "omm-drafts-backup.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(value)),
+  });
+}
+
+test("private backup downloads and explicit empty-list restore preserve unsaved editor text", async ({
+  workspace: { page, url, store },
+}) => {
+  const originals = [randomUUID(), randomUUID()];
+  await store.save(originals[0], 0, {
+    title: "Vật lý ∿",
+    task: "Wave interference",
+    workflow: "code",
+  });
+  await store.save(originals[1], 0, {
+    title: "<img src=x onerror=alert(1)>",
+    task: "Literal markup",
+    workflow: "debug",
+  });
+  await ready(page, url);
+  await page.locator("#task").fill("Keep my current unsaved text");
+  await page.locator('nav [data-view="runtime"]').click();
+  const pendingDownload = page.waitForEvent("download");
+  await page.locator("#backup-download").click();
+  const download = await pendingDownload;
+  expect(download.suggestedFilename()).toBe("omm-drafts-backup.json");
+  const backup = JSON.parse(await readFile(await download.path(), "utf8"));
+  expect(backup.drafts).toHaveLength(2);
+  for (const id of originals) {
+    expect(JSON.stringify(backup)).not.toContain(id);
+    await store.remove(id, 1);
+  }
+  await page.locator("#reload").click();
+  await expect(page.locator("#draft-count")).toHaveText("0");
+  const uploads = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST") uploads.push(request.url());
+  });
+  await selectBackup(page, backup);
+  await expect(page.locator("#backup-preview li")).toHaveCount(2);
+  await expect(page.locator("#backup-preview img")).toHaveCount(0);
+  await expect(page.locator("#backup-restore")).toBeDisabled();
+  expect(uploads).toEqual([]);
+  await page.locator("#backup-consent").check();
+  await page.locator("#backup-restore").click();
+  await expect(page.locator("#status")).toContainText(
+    "Restored 2 draft copies",
+  );
+  await expect(page.locator("#task")).toHaveValue(
+    "Keep my current unsaved text",
+  );
+  expect(store.list()).toHaveLength(2);
+  expect(
+    store
+      .list()
+      .every((row) => !originals.includes(row.id) && row.revision === 1),
+  ).toBe(true);
+  expect(uploads).toHaveLength(1);
+  await expect(page.locator("#backup-consent")).not.toBeChecked();
+  page.once("dialog", (dialog) => dialog.accept());
+});
+
+test("restore conflicts preserve local work and malformed files never upload", async ({
+  workspace: { page, url, store },
+}) => {
+  await ready(page, url);
+  await page.locator("#task").fill("Do not replace this editor");
+  await page.locator('nav [data-view="runtime"]').click();
+  const uploads = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST") uploads.push(request.url());
+  });
+  await selectBackup(page, portableBackup());
+  await expect(page.locator("#backup-preview li")).toHaveCount(1);
+  const remote = randomUUID();
+  await store.save(remote, 0, {
+    title: "Remote save",
+    task: "Accepted elsewhere",
+    workflow: "code",
+  });
+  await page.locator("#backup-consent").check();
+  await page.locator("#backup-restore").click();
+  await expect(page.locator("#status")).toContainText(
+    "requires an empty server draft list",
+  );
+  await expect(page.locator("#task")).toHaveValue("Do not replace this editor");
+  expect(store.list()).toHaveLength(1);
+  expect(store.get(remote).task).toBe("Accepted elsewhere");
+  await selectBackup(page, {
+    ...portableBackup(),
+    provider_key: "unrecognized field",
+  });
+  await expect(page.locator("#backup-file-status")).toContainText(
+    "Nothing was uploaded",
+  );
+  await expect(page.locator("#backup-restore")).toBeDisabled();
+  await page.locator("#backup-file").setInputFiles({
+    name: "large.json",
+    mimeType: "application/json",
+    buffer: Buffer.alloc(4 * 1024 * 1024 + 1),
+  });
+  await expect(page.locator("#backup-file-status")).toContainText(
+    "exceeds 4 MiB",
+  );
+  expect(uploads).toHaveLength(1);
+  page.once("dialog", (dialog) => dialog.accept());
+});
+
+test("typing during a delayed restore receipt remains an unsaved local draft", async ({
+  workspace: { page, url, store },
+}) => {
+  await ready(page, url);
+  await page.locator('nav [data-view="runtime"]').click();
+  await selectBackup(page, portableBackup());
+  await expect(page.locator("#backup-preview li")).toHaveCount(1);
+  let release;
+  const hold = new Promise((resolve) => {
+    release = resolve;
+  });
+  let accepted;
+  const received = new Promise((resolve) => {
+    accepted = resolve;
+  });
+  await page.route("**/api/drafts/restore", async (route) => {
+    const response = await route.fetch();
+    accepted();
+    await hold;
+    await route.fulfill({ response });
+  });
+  await page.locator("#backup-consent").check();
+  await page.locator("#backup-restore").click();
+  await received;
+  expect(store.list()).toHaveLength(1);
+  await page.locator('nav [data-view="drafts"]').click();
+  await page.locator("#task").fill("New typing while response is pending");
+  release();
+  await expect(page.locator("#status")).toContainText("Restored 1 draft copy");
+  await expect(page.locator("#task")).toHaveValue(
+    "New typing while response is pending",
+  );
+  await expect(page.locator("#save-state")).toHaveText("Unsaved draft");
+  await page.locator("#save").click();
+  await expect(page.locator("#save-state")).toHaveText("Saved · revision 1");
+  expect(store.list()).toHaveLength(2);
 });

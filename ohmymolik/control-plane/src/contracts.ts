@@ -35,3 +35,11 @@ export interface Bootstrap {
   constraints: { max_drafts: number; max_title: number; max_task: number };
   catalog: Catalog;
 }
+
+/** Portable plaintext drafts only; excludes server identity, revisions and configuration. */
+export interface DraftBackup {
+  format: "omm.draft-backup";
+  schema_version: 1;
+  exported_at: string;
+  drafts: DraftInput[];
+}
