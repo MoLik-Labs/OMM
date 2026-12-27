@@ -129,7 +129,7 @@ The optional `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` selects an already-installed
 Chromium executable for tests only. CI installs its test browser explicitly.
 There is no production dependency on Playwright or its browser.
 
-Native tests run on Linux and Windows in the isolated TypeScript workflow;
+Native tests run on Ubuntu 24.04 (pinned for Playwright OS support) and Windows in the isolated TypeScript workflow;
 Chromium runs on Linux. Symlink tests are skipped on Windows where creating a
 symlink can require additional privileges. Separate local axe A/AA checks and
 rendered review are not full accessibility certification. No provider/model run,
