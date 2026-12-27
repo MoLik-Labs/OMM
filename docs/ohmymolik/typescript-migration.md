@@ -73,13 +73,22 @@ saved draft or selected recipe is a successful coding session.
 
 ## Verification for the initial slice
 
-Local checks: strict TypeScript build; 15 native Node tests; six real
+Local checks: strict TypeScript build; 17 native Node tests; six real
 HTTP/browser integration scenarios against authenticated temporary stores and
 public read-only mode; legacy workflow compatibility test; relevant existing
 Node/Python contracts. Browser checks cover Unicode persistence, local export,
 confirmed removal, stale reads, edits during accepted/held saves, revision
 conflicts, navigation, themes, HTML-looking input and widths 320/390/768/1440.
 A layout overflow at 320px was reproduced and fixed before completion.
+
+Real child-process tests additionally launch the compiled entrypoint from the
+repository root with `HOST=0.0.0.0` and no provider/client token. They verify
+public liveness versus authenticated UI/API access, an accepted Unicode draft,
+process stop/restart and recovery on the same local disk. POSIX shutdown must
+exit with code zero; Windows termination is not treated as a graceful POSIX
+signal. Another child process proves the public preview ignores and preserves
+an existing corrupt store. These are local deployment-path tests, not evidence
+of live Render operation or durability on Render's ephemeral free filesystem.
 
 Rendered review and axe A/AA checks cover all three native views in both themes
 at four widths. These are not full accessibility certification. The isolated CI

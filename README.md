@@ -248,6 +248,34 @@ variables. Open the correct service → **Environment** and set:
 | `PROXY_AUTH_ENABLED` | `true` |
 | `OMM_READ_TOKEN` | Optional for manual setup; if supplied, a third distinct token for limited read-only API access. The Blueprint generates it. |
 
+### Render free: maximum safe setup automation
+
+For a new deployment, use the root **Deploy to Render / Blueprint** path. It
+selects the free plan, generates independent OMM tokens, enables authentication,
+uses `/health` and automatically deploys `main`. No provider-key prompt blocks
+initial deployment. Conservative defaults select one admitted operation per
+provider, three upstream tries per model and no server-side browser launch.
+These are not a global coding-memory limit or measured performance claim.
+
+For an existing/manual service, a local Node-only helper avoids invalid
+handwritten passwords:
+
+```sh
+node deploy/render/setup.mjs
+```
+
+It creates a private, Git/Docker-ignored **`.env.render.local`** for import in
+Render Environment; it does not print secrets, call Render or overwrite files.
+This replaces all OMM credentials. Remove an existing `OMM_API_TOKEN` before
+import because the generated file uses the compatible `ANTHROPIC_AUTH_TOKEN`
+name; update clients after redeploy. [Full free-tier setup and limitations](deploy/render/README.md).
+
+**Free instances can sleep, run out of memory and lose local files on
+restart/redeploy.** Export important work. No keep-awake jobs, automatic paid
+upgrades, provider credits or automatic Full access permissions are supplied.
+The supported coding image still uses the established runtime; the separate
+TypeScript workspace is drafts-only until execution parity is verified.
+
 ### No Anthropic account? No Anthropic key is required for Admin
 
 `ANTHROPIC_AUTH_TOKEN` is a legacy name for a **self-generated OMM client

@@ -55,18 +55,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          export OMM_ADMIN_TOKEN="$(python -c 'import secrets; print(secrets.token_hex(32))')"
-          export OMM_READ_TOKEN="$(python -c 'import secrets; print(secrets.token_hex(32))')"
-          export ANTHROPIC_AUTH_TOKEN="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+          node deploy/render/setup.mjs
+          set -a
+          source ./.env.render.local
+          set +a
           echo "::add-mask::$OMM_ADMIN_TOKEN"
           echo "::add-mask::$OMM_READ_TOKEN"
           echo "::add-mask::$ANTHROPIC_AUTH_TOKEN"
-          trap 'docker rm -f omm-render-smoke >/dev/null 2>&1 || true' EXIT
+          trap 'docker rm -f omm-render-smoke >/dev/null 2>&1 || true; rm -f .env.render.local' EXIT
           docker run --detach --name omm-render-smoke \
             --publish 127.0.0.1:18082:8082 \
             --health-interval 2s --health-start-period 1s --health-retries 30 \
-            --env PORT=8082 --env HOST=0.0.0.0 --env PROXY_AUTH_ENABLED=true \
-            --env OMM_ADMIN_TOKEN --env OMM_READ_TOKEN --env ANTHROPIC_AUTH_TOKEN \
+            --env-file .env.render.local --env PORT=8082 \
             omm-render-ci
           python scripts/smoke_render.py --base-url http://127.0.0.1:18082 --wait-seconds 120
           for attempt in $(seq 1 15); do

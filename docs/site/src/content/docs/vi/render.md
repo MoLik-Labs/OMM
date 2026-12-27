@@ -9,6 +9,36 @@ hay điện thoại của bạn**. Python là backend được hỗ trợ; image
 Codex cho phiên coding trên web, không có bộ công cụ ngôn ngữ tùy chọn hoặc
 browser adapter OpenCode.
 
+## Tự động hóa được khuyến nghị cho gói free
+
+Với service free mới, dùng Blueprint gốc cho bản coding: Render tự sinh các OMM
+token mạnh riêng biệt, bật xác thực, dùng `/health`, bind `0.0.0.0` và tự deploy
+`main`. Không bị chặn setup bởi câu hỏi provider key; cấu hình provider bạn chọn
+riêng tư sau khi đăng nhập. Mặc định cho free: `PROVIDER_MAX_CONCURRENCY=1`,
+`PROVIDER_MAX_ATTEMPTS=3`, `FCC_OPEN_BROWSER=false`. Giới hạn admission provider
+không phải giới hạn toàn cục cho Codex process/session/RAM. Chỉ dùng một coding
+session hoạt động mỗi lúc; đây là lựa chọn thận trọng, không phải số đo tăng tốc.
+
+Với **service thủ công/đang có**, chạy chủ động trên máy bạn từ gốc repo:
+
+```sh
+node deploy/render/setup.mjs
+```
+
+Helper chỉ dùng Node, sinh các token mạnh riêng biệt vào file riêng tư
+`.env.render.local`, không in giá trị secret. Import file trong Environment của
+đúng service rồi save/redeploy. Không ghi đè file có sẵn, cài công cụ, gọi Render
+hay tự thay đổi tài khoản cloud. Đây là thay mới OMM credential: xóa
+`OMM_API_TOKEN` có sẵn trước vì file dùng tên tương thích `ANTHROPIC_AUTH_TOKEN`;
+cập nhật client sau import. Không đưa file vào chat/source/ảnh; giữ riêng tư hoặc
+xóa khi không cần nữa. Service tạo thủ công không tự biến thành Blueprint-managed.
+Xem [hướng dẫn helper đầy đủ](https://github.com/MoLik-Labs/OMM/tree/main/deploy/render).
+
+**Gói free vẫn sleep, cold start, ổ đĩa tạm và giới hạn RAM.** Export công việc
+quan trọng trước restart/redeploy. Không có ping giữ thức, tài nguyên trả phí tự
+tạo, credit provider hay tự cấp quyền Full access. Bản TypeScript riêng vẫn chỉ
+là workspace draft, chưa ngang tính năng coding.
+
 ## Không có tài khoản/key Anthropic vẫn mở được Admin
 
 **`ANTHROPIC_AUTH_TOKEN` là mật khẩu bạn tự sinh cho client kết nối OMM, không
@@ -92,6 +122,21 @@ Mỗi token phải dài **32–256 ký tự**, chỉ gồm `A–Z`, `a–z`, `0�
 Không có khoảng trắng, dấu ngoặc kép bao quanh, tiền tố `Bearer ` hay xuống dòng.
 Mọi token được cung cấp phải khác nhau. Không dùng tên biến, placeholder hay chuỗi
 `generateValue: true` làm giá trị secret.
+
+### Build thành công nhưng token sai định dạng
+
+Nếu image build xong nhưng startup báo
+`Container credentials must each contain 32-256 URL-safe ASCII characters`,
+hãy sửa **Environment của service**, không phải Docker cache. Mật khẩu quá ngắn,
+ký tự `#`, `=`, dấu nháy, khoảng trắng hay xuống dòng cuối chuỗi đều không hợp lệ.
+Dùng lệnh Node cục bộ bên dưới để sinh token mới riêng cho từng vai trò. Token
+đã lộ trong ảnh/chat phải được thay mới; không gửi giá trị thay thế lên đây.
+
+Image mới ghi thêm **tên biến bị lỗi**, không bao giờ ghi giá trị. Image cũ chỉ
+báo chung: kiểm tra `OMM_ADMIN_TOKEN`, `OMM_API_TOKEN`/`ANTHROPIC_AUTH_TOKEN`
+đang dùng, và `OMM_READ_TOKEN` nếu có. Nếu không dùng `OMM_READ_TOKEN`, xóa hẳn
+biến thay vì để rỗng. Đặt `PROXY_AUTH_ENABLED=true`, save rồi redeploy. Xem log
+của **deployment mới**, không đọc lại lịch sử deployment thất bại trước đó.
 
 ### Sinh token riêng tư
 

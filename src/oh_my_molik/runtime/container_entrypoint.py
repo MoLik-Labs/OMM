@@ -35,12 +35,24 @@ def validate_environment(environment: Mapping[str, str]) -> None:
             "The model API token can also be named OMM_API_TOKEN. Generate it yourself; "
             "no Anthropic account or upstream provider key is required to open Admin."
         )
-    for token in credentials:
+    credential_names = (
+        "OMM_ADMIN_TOKEN",
+        "OMM_API_TOKEN" if "OMM_API_TOKEN" in environment else "ANTHROPIC_AUTH_TOKEN",
+        "OMM_READ_TOKEN",
+    )
+    for name, token in zip(credential_names, credentials, strict=True):
         try:
             validate_admin_token(token)
         except ValueError as exc:
             raise ValueError(
-                "Container credentials must each contain 32-256 URL-safe ASCII characters"
+                "Container credentials must each contain 32-256 URL-safe ASCII characters: "
+                f"{name} is invalid. Use only A-Z, a-z, 0-9, underscore or hyphen; "
+                "do not include quotes, spaces, line breaks or a Bearer prefix."
+                + (
+                    " OMM_READ_TOKEN is optional: remove the variable entirely if unused; do not leave it blank."
+                    if name == "OMM_READ_TOKEN"
+                    else " Generate a new random OMM token locally; this is not an upstream provider key."
+                )
             ) from exc
     for index, token in enumerate(credentials):
         if token is not None and any(

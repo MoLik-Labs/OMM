@@ -120,7 +120,7 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-Fifteen dependency-free Node tests cover auth, origin boundaries, real HTTP
+Seventeen dependency-free Node tests cover auth, origin boundaries, real HTTP
 CRUD, replay/conflicts, input/body limits, private-file persistence/recovery,
 concurrent writes, startup refusal and corruption. Six Chromium integration
 cases exercise native backend/browser behavior, late reads/saves, conflicts,
@@ -173,6 +173,17 @@ storage. Export drafts before restart/redeploy. For durable storage, deliberatel
 choose a paid plan/disk, mount a private directory and point `OMM_DATA_DIR` at it;
 retain one instance and one owner process. This does not create a backup system.
 Never share the store with another edition or multiple Node processes.
+
+The lifecycle tests start the compiled entrypoint as a **real child Node process
+from the repository root**, using the same start path as the Blueprint. A clean
+child environment includes only host/runtime settings and the Admin token—no
+Anthropic or other provider credential. Tests verify the public health route,
+protected assets/API, authenticated save, process stop/restart and accepted-draft
+recovery. On POSIX, shutdown must exit successfully; Windows process termination
+is checked separately and is not claimed to exercise POSIX signal delivery.
+A second real process proves public preview cannot read or overwrite even an
+existing corrupt store. Tests use a temporary local disk; they do **not** imply
+that Render free-plan files survive a restart/redeploy.
 
 The local build/start/API path is tested. This Blueprint has not been deployed
 to a live Render account or validated by Render's remote Blueprint validator.

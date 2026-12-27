@@ -41,3 +41,6 @@ llama_cache
 /docs/site/.docs-build-stamp.json.tmp
 
 /untracked/
+
+# Generated local Render credentials; never commit this file.
+.env.render.local

@@ -129,3 +129,49 @@ def test_container_translates_alias_before_server_exec(
     monkeypatch.setattr(container_entrypoint.os, "execvp", capture_exec)
     with pytest.raises(RuntimeError, match="exec captured"):
         container_entrypoint.main()
+
+
+@pytest.mark.parametrize(
+    "key",
+    ["OMM_ADMIN_TOKEN", "ANTHROPIC_AUTH_TOKEN", "OMM_API_TOKEN", "OMM_READ_TOKEN"],
+)
+@pytest.mark.parametrize(
+    "value",
+    [
+        "short",
+        "x" * 257,
+        "x" * 31,
+        "x" * 32 + "=",
+        '"' + "x" * 40 + '"',
+        "x" * 40 + "\n",
+        "x" * 40 + " ",
+        "é" * 40,
+    ],
+)
+def test_invalid_token_error_names_only_the_setting_not_the_secret(
+    key: str, value: str
+) -> None:
+    environment = protected()
+    if key == "OMM_API_TOKEN":
+        environment.pop("ANTHROPIC_AUTH_TOKEN")
+    environment[key] = value
+    with pytest.raises(ValueError) as error:
+        validate_environment(environment)
+    assert key in str(error.value)
+    assert value not in str(error.value)
+
+
+def test_blank_optional_token_tells_operator_to_remove_the_variable() -> None:
+    environment = protected()
+    environment["OMM_READ_TOKEN"] = ""
+    with pytest.raises(ValueError) as error:
+        validate_environment(environment)
+    assert "OMM_READ_TOKEN" in str(error.value)
+    assert "remove" in str(error.value).lower()
+
+
+@pytest.mark.parametrize("size", [32, 256])
+def test_supported_format_boundaries_remain_valid(size: int) -> None:
+    environment = protected()
+    environment["OMM_ADMIN_TOKEN"] = "x" * size
+    validate_environment(environment)
