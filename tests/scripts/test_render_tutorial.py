@@ -15,7 +15,7 @@ TUTORIALS = [
 def test_render_setup_names_independent_credentials_and_exact_recovery(
     relative: str,
 ) -> None:
-    text = (ROOT / relative).read_text()
+    text = (ROOT / relative).read_text(encoding="utf-8")
     for required in (
         "OMM_ADMIN_TOKEN",
         "ANTHROPIC_AUTH_TOKEN",
@@ -36,7 +36,7 @@ def test_render_setup_names_independent_credentials_and_exact_recovery(
 
 @pytest.mark.parametrize("relative", TUTORIALS)
 def test_render_web_tutorial_covers_all_startup_refusals(relative: str) -> None:
-    text = (ROOT / relative).read_text()
+    text = (ROOT / relative).read_text(encoding="utf-8")
     for error in (
         "Container credentials must each contain 32-256 URL-safe ASCII characters",
         "Admin, model API and optional read-only credentials must be distinct",
@@ -53,7 +53,9 @@ def test_render_web_tutorial_covers_all_startup_refusals(relative: str) -> None:
 
 @pytest.mark.parametrize("locale", ["", "vi/"])
 def test_render_tutorial_is_discoverable_from_localized_overview(locale: str) -> None:
-    overview = (ROOT / f"docs/site/src/content/docs/{locale}index.md").read_text()
+    overview = (ROOT / f"docs/site/src/content/docs/{locale}index.md").read_text(
+        encoding="utf-8"
+    )
     assert "](render/)" in overview
     assert "health check tại `/admin/api/status`" not in overview
     assert "health check at `/admin/api/status`" not in overview
@@ -62,9 +64,9 @@ def test_render_tutorial_is_discoverable_from_localized_overview(locale: str) ->
 
 
 def test_render_tutorial_has_localized_sidebar_and_agent_discovery() -> None:
-    config = (ROOT / "docs/site/astro.config.mjs").read_text()
+    config = (ROOT / "docs/site/astro.config.mjs").read_text(encoding="utf-8")
     assert "slug: 'render'" in config
     assert "routeMiddleware: './src/route-middleware.ts'" in config
-    discovery = (ROOT / "docs/site/src/pages/llms.txt.ts").read_text()
+    discovery = (ROOT / "docs/site/src/pages/llms.txt.ts").read_text(encoding="utf-8")
     assert "new URL('render/', root)" in discovery
     assert "new URL('vi/render/', root)" in discovery
