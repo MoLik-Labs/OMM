@@ -151,3 +151,12 @@ returns at most 40 numbered matching lines with at most 200 bytes per line;
 there is no regular expression, case folding or hidden-file search.
 See the [verification notes](../docs/oh-my-fox/verification.md) for the exact
 SDK and test coverage, which are not a broad MCP interoperability guarantee.
+
+
+## Physics-inspired identity study
+
+[OMM / Resonance](resonance/README.md) is a standalone, strict-TypeScript visual
+study with an original wave/orbit mark and an interactive wave-superposition
+experiment. It does not replace the production icons, rewrite the Python backend,
+or claim quantum-computing capabilities. Build/run and scientific limitations are
+explained in its README.

@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta
+      name="description"
+      content="OMM Resonance: a physics-inspired identity study and interactive wave experiment, built with TypeScript."
+    />
+    <title>OMM — Resonance</title>
+    <link rel="icon" href="./mark.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./dist/main.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#experiment">Skip to wave experiment</a>
+    <div class="shell">
+      <header>
+        <a class="brand" href="#" aria-label="OMM Resonance home"
+          ><img src="./mark.svg" width="34" height="34" alt="" /><span
+            >omm<span class="brand-slash"> / </span
+            ><span class="brand-name">resonance</span></span
+          ></a
+        ><span class="edition">A PHYSICS-INSPIRED IDENTITY STUDY</span
+        ><a class="header-link" href="#experiment"
+          >Explore the idea <span aria-hidden="true">↗</span></a
+        >
+      </header>
+      <main>
+        <section class="hero" aria-labelledby="hero-title">
+          <div class="hero-copy">
+            <p class="coordinate">[ OMM × WAVE SUPERPOSITION ]</p>
+            <h1 id="hero-title">
+              Different waves.<br />One <em>resonance.</em>
+            </h1>
+            <p class="intro">
+              An identity rooted in physics. Independent signals, a shared
+              direction. A new visual language for Oh My Molik.
+            </p>
+            <a class="explore" href="#experiment"
+              >Bring the waves into phase <span aria-hidden="true">↓</span></a
+            >
+          </div>
+          <div
+            class="specimen"
+            role="img"
+            aria-label="Original OMM wave mark: two linked wave crests inside an orbit"
+          >
+            <span class="specimen-note top-note"
+              >FIG. R — THE RESONANCE MARK</span
+            >
+            <svg class="hero-mark" viewBox="0 0 400 360" aria-hidden="true">
+              <defs>
+                <linearGradient id="ink" x1="0" y1="0" x2="1" y2="1">
+                  <stop stop-color="#f1a5dd" />
+                  <stop offset=".52" stop-color="#bca3ff" />
+                  <stop offset="1" stop-color="#8ce0df" />
+                </linearGradient>
+              </defs>
+              <g class="construction" fill="none" stroke="currentColor">
+                <path d="M20 180H380M200 15V345" />
+                <circle cx="200" cy="180" r="138" stroke-dasharray="2 7" />
+                <circle cx="200" cy="180" r="105" />
+                <path
+                  d="M51 31H28V54M349 31H372V54M28 306V329H51M349 329H372V306"
+                />
+              </g>
+              <circle
+                cx="200"
+                cy="180"
+                r="108"
+                fill="none"
+                stroke="url(#ink)"
+                stroke-width="5"
+              />
+              <path
+                d="M92 180h31c18 0 20-54 38-54s20 108 39 108 20-108 39-108 20 54 38 54h31"
+                fill="none"
+                stroke="url(#ink)"
+                stroke-width="16"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <circle cx="291" cy="122" r="13" fill="#f1a5dd" />
+            </svg>
+            <span class="specimen-note bottom-note"
+              >TWO CRESTS. ONE ORBIT. AN ORIGINAL MARK.</span
+            >
+          </div>
+        </section>
+        <section
+          class="experiment"
+          id="experiment"
+          aria-labelledby="experiment-title"
+        >
+          <div class="section-heading">
+            <div>
+              <p class="coordinate">THE PRINCIPLE, NOT JUST THE PICTURE</p>
+              <h2 id="experiment-title">Find your frequency.</h2>
+            </div>
+            <p>Two waves. One medium.<br />Move the phase. See what changes.</p>
+          </div>
+          <div class="instrument">
+            <div class="display">
+              <div class="display-header">
+                <span class="coordinate">LINEAR SUPERPOSITION</span
+                ><span class="units">DISPLACEMENT / NORMALIZED</span>
+              </div>
+              <svg
+                id="wave-plot"
+                viewBox="0 0 960 200"
+                preserveAspectRatio="none"
+                role="img"
+                aria-labelledby="plot-title plot-desc"
+              >
+                <title id="plot-title">Two traveling waves and their sum</title>
+                <desc id="plot-desc">
+                  Wave A is violet; wave B is teal; the resulting wave is pink.
+                  Each source has amplitude 0.5. At zero phase difference they
+                  reinforce; at 180 degrees they cancel. A text amplitude
+                  readout and interference state accompany this plot.
+                </desc>
+                <defs>
+                  <pattern
+                    id="grid"
+                    width="60"
+                    height="50"
+                    patternUnits="userSpaceOnUse"
+                  >
+                    <path
+                      d="M60 0H0V50"
+                      fill="none"
+                      stroke="#272333"
+                      stroke-width="1"
+                    />
+                  </pattern>
+                </defs>
+                <rect width="960" height="200" fill="url(#grid)" />
+                <path d="M0 100H960" stroke="#61546f" stroke-dasharray="3 5" />
+                <path
+                  id="wave-a"
+                  fill="none"
+                  stroke="#bca3ff"
+                  stroke-width="2"
+                />
+                <path
+                  id="wave-b"
+                  fill="none"
+                  stroke="#83d9d5"
+                  stroke-width="2"
+                  stroke-dasharray="6 5"
+                />
+                <path
+                  id="wave-sum"
+                  fill="none"
+                  stroke="#f1a5dd"
+                  stroke-width="3"
+                />
+              </svg>
+              <div class="legend">
+                <span><i class="a"></i>A · source</span
+                ><span><i class="b"></i>B · shifted</span
+                ><span><i class="sum"></i>A + B · result</span
+                ><span class="axis">POSITION →</span>
+              </div>
+              <div class="equation">
+                <span>u(x,t) = ½ sin(kx − ωt) + ½ sin(kx − ωt + φ)</span
+                ><span>AMPLITUDE, NOT INTENSITY</span>
+              </div>
+            </div>
+            <div class="controls">
+              <div class="control">
+                <label for="phase"
+                  >Phase difference
+                  <output id="phase-value" for="phase">0π</output></label
+                ><input
+                  id="phase"
+                  type="range"
+                  min="0"
+                  max="360"
+                  step="1"
+                  value="0"
+                />
+                <div class="scale">
+                  <span>0</span><span>π</span><span>2π</span>
+                </div>
+              </div>
+              <div class="control">
+                <label for="cycles"
+                  >Spatial cycles
+                  <output id="cycles-value" for="cycles">2.0</output></label
+                ><input
+                  id="cycles"
+                  type="range"
+                  min="1"
+                  max="4"
+                  step="0.1"
+                  value="2"
+                />
+                <div class="scale"><span>1</span><span>4</span></div>
+              </div>
+              <div class="presets" aria-label="Phase presets">
+                <button type="button" data-phase="0">In phase</button
+                ><button type="button" data-phase="180">Opposed</button>
+              </div>
+              <div class="transport">
+                <button type="button" id="play" aria-pressed="false">
+                  Play waves</button
+                ><button type="button" id="reset">Reset</button>
+              </div>
+            </div>
+            <div class="readout">
+              <p id="state" role="status" aria-live="polite">
+                Constructive interference
+              </p>
+              <p>
+                <span id="gain">100%</span>
+                <span>of maximum resultant amplitude</span>
+              </p>
+            </div>
+          </div>
+          <noscript
+            ><p class="fallback">
+              JavaScript is disabled. The experiment needs the compiled
+              TypeScript module; the phase controls will not update. The
+              equation and explanation remain readable.
+            </p></noscript
+          >
+          <div class="explanation">
+            <p>
+              <strong>Why resonance?</strong> It gives OMM a symbol with a
+              story: independent contributions can reinforce one another. The
+              mark borrows the language of waves and orbital geometry, not
+              another project’s identity.
+            </p>
+            <p>
+              <strong>The honest science.</strong> This experiment shows ideal
+              wave interference in a linear medium. Resonance is the broader
+              brand metaphor, not a phenomenon demonstrated here. No quantum
+              computing or performance advantage is implied.
+            </p>
+          </div>
+        </section>
+      </main>
+      <footer>
+        <span>OH MY MOLIK <span class="dim">/ RESONANCE STUDY</span></span
+        ><span>TYPESCRIPT · SVG · REAL TRIGONOMETRY</span
+        ><span class="dim">Independent signals. Shared direction.</span>
+      </footer>
+    </div>
+  </body>
+</html>
