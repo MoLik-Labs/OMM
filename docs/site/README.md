@@ -33,6 +33,20 @@ time from the bilingual guides and need no external service. They are
 public just like the HTML. GitHub Pages does not run an MCP server, AI search,
 or server-side Nimbus features; do not put secrets in any published content.
 
+## Render tutorial
+
+The dedicated English and Vietnamese deployment tutorials are
+`src/content/docs/render.md` and `src/content/docs/vi/render.md` (published at
+`render/` and `vi/render/` under the configured site base). Keep token names,
+health paths and startup errors aligned with `render.yaml` and
+`src/oh_my_molik/runtime/container_entrypoint.py`. The README and deployment
+runbook link to these pages. Agent discovery includes them in `llms.txt`.
+
+`src/route-middleware.ts` resolves the sidebar's field-guide fragment shortcuts
+to each locale's overview. Without this, a link such as `#quickstart` would point
+at a nonexistent section on the separate Render tutorial. The middleware clones
+sidebar entries so build-time data is not mutated across locales/routes.
+
 ## Build and preview
 
 Install Node.js 22.23.4 or later, then from the repository root:
@@ -78,7 +92,7 @@ security boundaries.
 
 The `Documentation site` workflow builds pull requests and publishes pushes or
 manual runs on `main` with GitHub Actions. The intended project-site address is
-<https://molik-labs.github.io/FCC/> after a successful deployment. A repository administrator must
+<https://molik-labs.github.io/OMM/> for this repository after a successful deployment. A repository administrator must
 select **Settings → Pages → Build and deployment → Source: GitHub Actions** and
 approve the environment if required. A deployment URL exists only after the
 change reaches the publishing branch and a deployment succeeds. This workflow

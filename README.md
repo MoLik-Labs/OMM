@@ -210,6 +210,76 @@ WebDAV is planned, not implemented. An [iOS thin-client foundation](ios/README.m
 now has a SwiftUI read-only UI and a simulator build target; a signed `.ipa` is
 not available yet. “Keyless” never means an anonymous remote execution server.
 
+### Render tutorial: credentials and first sign-in
+
+For the full bilingual website tutorial, open
+[Deploy OMM to Render](https://molik-labs.github.io/OMM/render/) or
+[Hướng dẫn Render tiếng Việt](https://molik-labs.github.io/OMM/vi/render/).
+The source guides are also readable directly in the repository:
+[English](docs/site/src/content/docs/render.md) ·
+[Tiếng Việt](docs/site/src/content/docs/vi/render.md).
+Website changes become public only after the documentation deployment succeeds;
+use the source links if the published version has not updated yet.
+
+**New Blueprint:** review `render.yaml`, let Render generate separate secrets,
+and confirm their presence privately under the service's **Environment** settings.
+**Existing/manual Docker service:** updating the image does not create environment
+variables. Open the correct service → **Environment** and set:
+
+| Variable | Value to configure privately |
+| --- | --- |
+| `OMM_ADMIN_TOKEN` | New random Admin token, 32–256 URL-safe characters. |
+| `ANTHROPIC_AUTH_TOKEN` | A different random token for OMM's model API—not your upstream Anthropic/provider key. |
+| `PROXY_AUTH_ENABLED` | `true` |
+| `OMM_READ_TOKEN` | Optional for manual setup; if supplied, a third distinct token for limited read-only API access. The Blueprint generates it. |
+
+Generate each token separately on your own computer with either Node.js or Python:
+
+```sh
+# Option A: Node.js — run once per token
+node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"
+
+# Option B: Python — run once per token; not required if you used Node.js
+python3 -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+Each command prints a real secret: copy it directly into Render, never into chat,
+issues, screenshots or Git. Only letters, digits, `_` and `-` are accepted;
+do not include quotes, whitespace or a `Bearer ` prefix. `OPENAI_API_KEY` does
+not replace either required OMM token.
+
+1. Save the environment changes and deploy/redeploy. Keep the default container
+   command, `HOST=0.0.0.0` (the image default), Render's injected `PORT`, one
+   instance, and health-check path **`/health`**. Do not use protected
+   `/admin/api/status` as the public health check.
+2. Open `https://YOUR-SERVICE.onrender.com/admin/code`. At the browser's Basic
+   auth prompt enter username **`omm`**, password **your `OMM_ADMIN_TOKEN`**.
+   Never put credentials in the URL. The read-only/model/provider keys are not
+   Admin passwords.
+3. Configure an authorized provider and available model in Admin. Create a Code
+   session in **`/home/omm/workspace`**, upload files and send a small reviewed
+   task. That is a server-side folder, not your computer's filesystem.
+4. Verify unauthenticated `/health` returns `200` and `/admin/api/status` returns
+   `401`. Sign in and verify Admin status returns `200`. These checks do not prove
+   provider access, a successful coding task or durable storage.
+
+**Exact startup error:**
+
+```text
+OMM container refused startup: Set separate OMM_ADMIN_TOKEN and ANTHROPIC_AUTH_TOKEN secrets before starting the coding container
+```
+
+This means at least one required token is missing or empty in the running
+service's environment. Set **both**, then redeploy. `generateValue: true` is a
+Blueprint instruction, not a secret value to paste into a manual service. Merely
+rebuilding the same image will not fix missing variables. If using an environment
+group, ensure it is linked to this service. Do **not** bypass the entrypoint,
+disable proxy authentication or share secrets to make the deployment pass.
+
+Invalid token format, reused tokens, incorrect HOST/PORT, login failures and
+storage/permission limits are covered in the
+[full troubleshooting guide](docs/site/src/content/docs/render.md#startup-troubleshooting).
+
 ## Prebuilt releases
 
 Every change to `main` is built by the **Oh My Molik releases** workflow and

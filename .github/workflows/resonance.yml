@@ -1,0 +1,31 @@
+name: OMM Resonance study
+
+on:
+  pull_request:
+    paths: ['ohmymolik/resonance/**', 'ohmymolik/brand/resonance-mark.svg', '.github/workflows/resonance.yml']
+  push:
+    branches: [main]
+    paths: ['ohmymolik/resonance/**', 'ohmymolik/brand/resonance-mark.svg', '.github/workflows/resonance.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: resonance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  typescript-and-physics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: ohmymolik/resonance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test

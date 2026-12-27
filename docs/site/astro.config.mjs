@@ -38,6 +38,7 @@ export default defineConfig({
   },
   integrations: [starlight({
     title: 'Oh My Molik',
+    routeMiddleware: './src/route-middleware.ts',
     defaultLocale: 'root',
     locales: {
       root: { label: 'English', lang: 'en' },
@@ -61,6 +62,7 @@ export default defineConfig({
       label: 'Field guide', translations: { vi: 'Hướng dẫn' },
       items: [
         { label: 'Overview', translations: { vi: 'Tổng quan' }, slug: '' },
+        { label: 'Deploy to Render', translations: { vi: 'Triển khai Render' }, slug: 'render' },
         ...[
           ['quickstart', 'Quick start', 'Cài đặt nhanh'],
           ['first-request', 'First request', 'Yêu cầu đầu tiên'],
