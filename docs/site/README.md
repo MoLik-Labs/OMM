@@ -92,7 +92,7 @@ security boundaries.
 
 The `Documentation site` workflow builds pull requests and publishes pushes or
 manual runs on `main` with GitHub Actions. The intended project-site address is
-<https://molik-labs.github.io/FCC/> after a successful deployment. A repository administrator must
+<https://molik-labs.github.io/OMM/> for this repository after a successful deployment. A repository administrator must
 select **Settings → Pages → Build and deployment → Source: GitHub Actions** and
 approve the environment if required. A deployment URL exists only after the
 change reaches the publishing branch and a deployment succeeds. This workflow

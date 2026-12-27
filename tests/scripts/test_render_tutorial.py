@@ -70,3 +70,12 @@ def test_render_tutorial_has_localized_sidebar_and_agent_discovery() -> None:
     discovery = (ROOT / "docs/site/src/pages/llms.txt.ts").read_text(encoding="utf-8")
     assert "new URL('render/', root)" in discovery
     assert "new URL('vi/render/', root)" in discovery
+
+
+def test_published_tutorial_and_site_instructions_use_current_repository_path() -> None:
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    site = (ROOT / "docs/site/README.md").read_text(encoding="utf-8")
+    assert "https://molik-labs.github.io/OMM/render/" in readme
+    assert "https://molik-labs.github.io/OMM/vi/render/" in readme
+    assert "https://molik-labs.github.io/OMM/" in site
+    assert "https://molik-labs.github.io/FCC/" not in site
