@@ -21,15 +21,32 @@ The unmodified upstream LICENSE and NOTICE are in `licenses/codex/` and ship in
 `/usr/share/doc/omm/codex` inside the image. The package's included resources stay
 beside its binary in `/opt/omm-codex`; do not relocate only the executable.
 
+## Step-by-step tutorials
+
+- [English website tutorial source](../docs/site/src/content/docs/render.md)
+- [Hướng dẫn tiếng Việt](../docs/site/src/content/docs/vi/render.md)
+- [README quick tutorial](../README.md#render-tutorial-credentials-and-first-sign-in)
+
+These cover both new Blueprints and existing/manual Docker services. In
+particular, updating an image does not create missing environment variables on
+an existing service. The exact credential-refusal error and its safe recovery
+are documented in each tutorial; keep the startup guard enabled.
+
 ## Render deployment
 
 1. Deploy the repository's `render.yaml` Blueprint, or update an existing Docker
    service to this Dockerfile. The Blueprint tracks `main`: PR-only changes are
    not deployed until merged. To test a PR without merging it, explicitly select
    its existing branch on a separate Render test service.
-2. Let Render generate **different** `OMM_ADMIN_TOKEN`, `OMM_READ_TOKEN` and
-   `ANTHROPIC_AUTH_TOKEN` secrets. Keep `PROXY_AUTH_ENABLED=true` and
-   `HOST=0.0.0.0`; Render injects `PORT`. Do not put secrets in URLs, source or chat.
+2. For a **new Blueprint**, let Render generate **different** `OMM_ADMIN_TOKEN`,
+   `OMM_READ_TOKEN` and `ANTHROPIC_AUTH_TOKEN` secrets. For an **existing/manual
+   Docker service**, set the required Admin/model tokens explicitly in that
+   service's Environment settings; read-only credentials are optional. Image
+   updates do not generate or sync them automatically. Keep
+   `PROXY_AUTH_ENABLED=true` and `HOST=0.0.0.0`; Render injects `PORT`. Save and
+   redeploy after changing the environment. Do not put secrets in URLs, source
+   or chat. `ANTHROPIC_AUTH_TOKEN` protects OMM's model API; it is not an upstream
+   Anthropic/provider key.
 3. Open `https://<service>.onrender.com/admin/code`. Browser Basic auth uses user
    `omm` and the Admin token as password. Configure a provider and model in Admin;
    the image does not supply provider credits, entitlement or a provider API key.

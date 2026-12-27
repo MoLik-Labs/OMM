@@ -1,0 +1,70 @@
+"""Keep public Render instructions aligned with fail-closed container setup."""
+
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+TUTORIALS = [
+    "docs/site/src/content/docs/render.md",
+    "docs/site/src/content/docs/vi/render.md",
+]
+
+
+@pytest.mark.parametrize("relative", ["README.md", *TUTORIALS])
+def test_render_setup_names_independent_credentials_and_exact_recovery(
+    relative: str,
+) -> None:
+    text = (ROOT / relative).read_text()
+    for required in (
+        "OMM_ADMIN_TOKEN",
+        "ANTHROPIC_AUTH_TOKEN",
+        "OMM_READ_TOKEN",
+        "PROXY_AUTH_ENABLED",
+        "OPENAI_API_KEY",
+        "generateValue: true",
+        "Set separate OMM_ADMIN_TOKEN and ANTHROPIC_AUTH_TOKEN secrets before starting the coding container",
+        "/home/omm/workspace",
+        "/health",
+        "/admin/api/status",
+        "401",
+        "200",
+        "randomBytes(48).toString('base64url')",
+    ):
+        assert required in text, (relative, required)
+
+
+@pytest.mark.parametrize("relative", TUTORIALS)
+def test_render_web_tutorial_covers_all_startup_refusals(relative: str) -> None:
+    text = (ROOT / relative).read_text()
+    for error in (
+        "Container credentials must each contain 32-256 URL-safe ASCII characters",
+        "Admin, model API and optional read-only credentials must be distinct",
+        "PROXY_AUTH_ENABLED must be true for the coding container",
+        "The coding container must bind HOST=0.0.0.0",
+        "PORT must be an integer between 1 and 65535",
+    ):
+        assert error in text
+    assert "curl --user omm" in text  # Prompt, never interpolate a real password.
+    assert "10001" in text
+    assert "/home/omm/.fcc" in text
+    assert "```" in text
+
+
+@pytest.mark.parametrize("locale", ["", "vi/"])
+def test_render_tutorial_is_discoverable_from_localized_overview(locale: str) -> None:
+    overview = (ROOT / f"docs/site/src/content/docs/{locale}index.md").read_text()
+    assert "](render/)" in overview
+    assert "health check tại `/admin/api/status`" not in overview
+    assert "health check at `/admin/api/status`" not in overview
+    assert "without a\nseparate authentication boundary" not in overview
+    assert "không\ncó ranh giới xác thực riêng" not in overview
+
+
+def test_render_tutorial_has_localized_sidebar_and_agent_discovery() -> None:
+    config = (ROOT / "docs/site/astro.config.mjs").read_text()
+    assert "slug: 'render'" in config
+    assert "routeMiddleware: './src/route-middleware.ts'" in config
+    discovery = (ROOT / "docs/site/src/pages/llms.txt.ts").read_text()
+    assert "new URL('render/', root)" in discovery
+    assert "new URL('vi/render/', root)" in discovery

@@ -59,7 +59,17 @@ def docs_url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
 
 @pytest.mark.parametrize("width", [320, 390, 1440])
 @pytest.mark.parametrize(
-    "path", ["", "vi/", "vi.html", "molik.html", "reference/", "reference/vi/"]
+    "path",
+    [
+        "",
+        "vi/",
+        "render/",
+        "vi/render/",
+        "vi.html",
+        "molik.html",
+        "reference/",
+        "reference/vi/",
+    ],
 )
 def test_docs_render_at_pages_base(
     page: Page, docs_url: str, width: int, path: str
@@ -217,3 +227,27 @@ def test_guide_search_indexes_vitepress_reference(page: Page, docs_url: str) -> 
     vietnamese = page.get_by_role("link", name="Tổng quan API FCC", exact=False).first
     expect(vietnamese).to_be_visible(timeout=10000)
     assert "/FCC/reference/vi/" in (vietnamese.get_attribute("href") or "")
+
+
+@pytest.mark.parametrize(
+    ("locale", "label", "quickstart"),
+    [
+        ("", "Deploy to Render", "Quick start"),
+        ("vi/", "Triển khai Render", "Cài đặt nhanh"),
+    ],
+)
+def test_render_tutorial_navigation_and_startup_recovery(
+    page: Page, docs_url: str, locale: str, label: str, quickstart: str
+) -> None:
+    page.goto(docs_url + locale)
+    page.get_by_role("link", name=label, exact=True).first.click()
+    expect(page).to_have_url(docs_url + locale + "render/")
+    main = page.locator("main")
+    expect(main).to_contain_text("OMM_ADMIN_TOKEN")
+    expect(main).to_contain_text("ANTHROPIC_AUTH_TOKEN")
+    expect(main).to_contain_text(
+        "Set separate OMM_ADMIN_TOKEN and ANTHROPIC_AUTH_TOKEN secrets before starting the coding container"
+    )
+    expect(main).to_contain_text("curl --user omm")
+    page.get_by_role("link", name=quickstart, exact=True).first.click()
+    expect(page).to_have_url(docs_url + locale + "#quickstart")

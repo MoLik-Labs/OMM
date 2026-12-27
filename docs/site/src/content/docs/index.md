@@ -92,19 +92,30 @@ on the server or in the separate Molik CLI.
 
 ## Deploy to Render.
 
-Run the gateway on [Render](https://render.com) without installing
-anything local. Three equivalent one-click paths: click the deploy
-button in the [README](https://github.com/MoLik-Labs/OMM#deploy-to-render),
-fork the repository and create a Blueprint in Render, or paste the
-public repository URL into Render. `render.yaml` carries the whole
-configuration — Docker runtime, health check at `/admin/api/status`,
-auto-deploy from `main`. A published container image is also available
-at `ghcr.io/molik-labs/omm`.
+Deploy the OMM coding container using the repository's `render.yaml` Blueprint,
+or configure an existing Docker service explicitly. The image includes Codex and
+Git; coding folders live on the server. The default Blueprint follows `main`,
+uses one instance and checks the minimal public **`/health`** endpoint.
+`/admin/api/status` is protected, not a public health probe.
 
-A public Render URL exposes Admin and Code session endpoints without a
-separate authentication boundary. Protect the service behind Render's
-access controls or your own gateway before adding sensitive provider
-keys.
+**[Open the complete Render tutorial →](render/)**
+
+The tutorial covers new Blueprint deployments, existing/manual Docker services,
+private token generation, browser sign-in, your first coding session, access
+checks and troubleshooting. New Blueprints request separate credentials;
+existing services must set them explicitly and redeploy.
+
+The container requires distinct `OMM_ADMIN_TOKEN` and `ANTHROPIC_AUTH_TOKEN`
+secrets and `PROXY_AUTH_ENABLED=true`. The second token protects OMM's model API;
+it is not an upstream provider key. `OMM_READ_TOKEN` is optional for manual setup
+and must be separate if supplied. Browser Admin login uses username `omm` and
+the Admin token as password. Never put secrets in URLs or public logs.
+
+If the build succeeds but startup says **Set separate OMM_ADMIN_TOKEN and
+ANTHROPIC_AUTH_TOKEN secrets**, at least one required value is missing or empty.
+Set both on the correct service and redeploy—do not bypass the security guard.
+Free Render storage is ephemeral; export important work and configure durable
+storage explicitly before relying on it.
 
 <a id="first-request"></a>
 

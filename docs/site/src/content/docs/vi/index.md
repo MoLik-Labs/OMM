@@ -89,18 +89,28 @@ server hay CLI Molik riêng.
 
 ## Triển khai lên Render.
 
-Chạy gateway trên [Render](https://render.com) mà không cần cài đặt gì
-cục bộ. Ba đường một click tương đương: bấm nút deploy trong
-[README](https://github.com/MoLik-Labs/OMM#deploy-to-render), fork
-repository rồi tạo Blueprint trong Render, hoặc dán URL repository
-công khai vào Render. `render.yaml` mang toàn bộ cấu hình — runtime
-Docker, health check tại `/admin/api/status`, auto-deploy từ nhánh
-`main`. Ảnh container đã xuất bản cũng có tại
-`ghcr.io/molik-labs/omm`.
+Triển khai coding container OMM bằng Blueprint `render.yaml`, hoặc cấu hình rõ
+ràng Docker service có sẵn. Image có Codex và Git; thư mục coding nằm trên máy
+chủ. Blueprint mặc định theo `main`, dùng một instance và health check công khai
+**`/health`**. `/admin/api/status` được bảo vệ, không dùng làm liveness probe công khai.
 
-URL Render công khai sẽ để lộ endpoint Admin và Code session mà không
-có ranh giới xác thực riêng. Hãy bảo vệ service bằng điều khiển truy
-cập của Render hoặc gateway của bạn trước khi thêm API key nhạy cảm.
+**[Mở hướng dẫn Render đầy đủ →](render/)**
+
+Hướng dẫn gồm Blueprint mới, Docker service cũ/thủ công, sinh token riêng tư,
+đăng nhập, phiên coding đầu tiên, kiểm tra quyền truy cập và xử lý lỗi. Blueprint
+mới yêu cầu sinh credential riêng; service có sẵn cần tự đặt biến và redeploy.
+
+Container bắt buộc có `OMM_ADMIN_TOKEN`, `ANTHROPIC_AUTH_TOKEN` khác nhau và
+`PROXY_AUTH_ENABLED=true`. Token thứ hai bảo vệ model API của OMM, không phải
+provider API key upstream. `OMM_READ_TOKEN` tùy chọn khi cấu hình thủ công và
+phải khác nếu được đặt. Đăng nhập Admin bằng username `omm`, password là token
+Admin. Không đặt secret trong URL hay log công khai.
+
+Nếu build thành công nhưng startup báo **Set separate OMM_ADMIN_TOKEN and
+ANTHROPIC_AUTH_TOKEN secrets**, ít nhất một token bắt buộc đang thiếu hoặc rỗng.
+Đặt cả hai trên đúng service rồi redeploy, không bỏ qua security guard. Lưu trữ
+Render miễn phí là tạm thời; export công việc quan trọng và cấu hình storage bền
+vững trước khi tin cậy.
 
 <a id="first-request"></a>
 
