@@ -35,7 +35,20 @@ jobs:
       - run: npm test
       - name: Install test browser explicitly
         if: runner.os == 'Linux'
-        run: npx playwright install --with-deps chromium
+        shell: bash
+        run: |
+          set -o pipefail
+          if npx playwright install --with-deps chromium 2>&1 | tee "$RUNNER_TEMP/omm-browser-install.log"; then
+            exit 0
+          else
+            status=${PIPESTATUS[0]}
+            # Surface bounded diagnostics through the Checks API as well as logs.
+            tail -20 "$RUNNER_TEMP/omm-browser-install.log" | while IFS= read -r line; do
+              line="${line//%/%25}"
+              printf '::error title=Browser install failed::%s\n' "$line"
+            done
+            exit "${status:-1}"
+          fi
       - name: Test native HTTP and browser integration
         if: runner.os == 'Linux'
         run: npm run test:browser
