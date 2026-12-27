@@ -9,6 +9,35 @@ hay điện thoại của bạn**. Python là backend được hỗ trợ; image
 Codex cho phiên coding trên web, không có bộ công cụ ngôn ngữ tùy chọn hoặc
 browser adapter OpenCode.
 
+## Không có tài khoản/key Anthropic vẫn mở được Admin
+
+**`ANTHROPIC_AUTH_TOKEN` là mật khẩu bạn tự sinh cho client kết nối OMM, không
+phải API key do Anthropic cấp.** Không cần tài khoản Anthropic để deploy, đăng
+nhập Admin hay nhập key của provider khác.
+
+Với image hiện có trong log:
+
+1. Dùng lệnh Node ở mục sinh token bên dưới để tạo riêng tư hai giá trị ngẫu nhiên
+   khác nhau. Không gửi kết quả vào chat, ảnh hay Git.
+2. Trong Render Environment, đặt một giá trị vào `OMM_ADMIN_TOKEN`, giá trị còn
+   lại vào `ANTHROPIC_AUTH_TOKEN`; đặt `PROXY_AUTH_ENABLED=true`.
+3. Save/redeploy. Mở `/admin/code`, đăng nhập username `omm`, password là
+   **Admin token**, không phải model/client token.
+4. Cấu hình provider bạn chọn trong Admin. Chỉ provider thực sự sử dụng mới có
+   thể cần tài khoản/API key riêng. Token OMM không tạo quyền gọi provider hay
+   credit miễn phí.
+
+Coding container được cập nhật cũng nhận **`OMM_API_TOKEN` thay cho
+`ANTHROPIC_AUTH_TOKEN`**. Alias này áp dụng tại container entrypoint, không phải
+mọi native launcher hay bản TypeScript preview. Image cũ vẫn cần tên legacy
+trước khi rebuild. Chỉ đặt một tên; nếu có cả hai thì giá trị phải trùng nhau.
+Blueprint giữ biến legacy tự sinh để không làm hỏng client đang dùng khi nâng cấp.
+
+Dòng `listening on 0.0.0.0:10000` rồi các request status thành công cho thấy process
+đó đã mở cổng. Các dòng shutdown bình thường/port timeout trước đó chưa đủ để
+kết luận Render dừng instance cũ vì sao. Kiểm tra deployment events và đặt public
+health check là **`/health`**, không phải `/admin/api/status`.
+
 ## Chọn cách triển khai
 
 ### A. Tạo service mới bằng Blueprint

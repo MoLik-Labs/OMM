@@ -12,18 +12,28 @@ from collections.abc import Mapping
 from oh_my_molik.application.admin_credentials import validate_admin_token
 
 
+def model_api_token(environment: Mapping[str, str]) -> str | None:
+    """Container-only friendly name; retain the established runtime variable."""
+    named = environment.get("OMM_API_TOKEN")
+    legacy = environment.get("ANTHROPIC_AUTH_TOKEN")
+    if named is not None and legacy is not None and named != legacy:
+        raise ValueError(
+            "OMM_API_TOKEN and legacy ANTHROPIC_AUTH_TOKEN disagree; set only one name"
+        )
+    return named if named is not None else legacy
+
+
 def validate_environment(environment: Mapping[str, str]) -> None:
     credentials = [
-        environment.get(key)
-        for key in (
-            "OMM_ADMIN_TOKEN",
-            "ANTHROPIC_AUTH_TOKEN",
-            "OMM_READ_TOKEN",
-        )
+        environment.get("OMM_ADMIN_TOKEN"),
+        model_api_token(environment),
+        environment.get("OMM_READ_TOKEN"),
     ]
     if not credentials[0] or not credentials[1]:
         raise ValueError(
-            "Set separate OMM_ADMIN_TOKEN and ANTHROPIC_AUTH_TOKEN secrets before starting the coding container"
+            "Set separate OMM_ADMIN_TOKEN and ANTHROPIC_AUTH_TOKEN secrets before starting the coding container. "
+            "The model API token can also be named OMM_API_TOKEN. Generate it yourself; "
+            "no Anthropic account or upstream provider key is required to open Admin."
         )
     for token in credentials:
         try:
@@ -60,6 +70,8 @@ def validate_environment(environment: Mapping[str, str]) -> None:
 def main() -> int:
     try:
         validate_environment(os.environ)
+        # Translate only after successful preflight, before exec loads settings.
+        os.environ["ANTHROPIC_AUTH_TOKEN"] = model_api_token(os.environ) or ""
     except ValueError as exc:
         print(f"OMM container refused startup: {exc}", file=sys.stderr)
         return 1

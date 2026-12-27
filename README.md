@@ -248,6 +248,23 @@ variables. Open the correct service → **Environment** and set:
 | `PROXY_AUTH_ENABLED` | `true` |
 | `OMM_READ_TOKEN` | Optional for manual setup; if supplied, a third distinct token for limited read-only API access. The Blueprint generates it. |
 
+### No Anthropic account? No Anthropic key is required for Admin
+
+`ANTHROPIC_AUTH_TOKEN` is a legacy name for a **self-generated OMM client
+password**, not a credential you obtain from Anthropic. Generate two independent
+random tokens using the Node command below: one for `OMM_ADMIN_TOKEN`, another for
+`ANTHROPIC_AUTH_TOKEN`. Set `PROXY_AUTH_ENABLED=true`, save/redeploy, then sign in
+as `omm` using the Admin token. Configure your chosen provider in Admin afterward;
+that provider may require its own account/key. An OMM token does not grant free
+provider access.
+
+Updated coding containers also accept **`OMM_API_TOKEN` instead of
+`ANTHROPIC_AUTH_TOKEN`**. This is a container-startup alias, not an upstream key or
+Admin password. For an already-deployed older image, use the legacy name until
+rebuilt. Set only one of these names; if both exist they must match. The Blueprint
+keeps its existing generated legacy variable for upgrade compatibility. You do
+not need to buy an Anthropic key, disable authentication or share secrets.
+
 Generate each token separately on your own computer with either Node.js or Python:
 
 ```sh
